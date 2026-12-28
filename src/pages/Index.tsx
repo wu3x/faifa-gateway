@@ -40,22 +40,22 @@ const Index = () => {
         >
           <PlaceCard
             title="فندق جارة الغيم – Jarat Al Gheim Hotel"
-            description="يضم الفندق مقهى ومطلًا في الطابق العلوي."
-            englishDescription="Rooftop café with a panoramic view."
+            description="فندق في فيفاء يضم مقهى ومطلًا في الطابق العلوي، وتفاصيل الإقامة والحجز متاحة في صفحة المكان على الخرائط."
+            englishDescription="A Faifa hotel with a rooftop café and viewpoint; see its map listing for stay and booking details."
             mapLink="https://www.google.com/maps/search/?api=1&query=%D9%81%D9%86%D8%AF%D9%82%20%D8%AC%D8%A7%D8%B1%D8%A9%20%D8%A7%D9%84%D8%BA%D9%8A%D9%85%20%E2%80%93%20Jarat%20Al%20Gheim%20Hotel%20%D9%81%D9%8A%D9%81%D8%A7%D8%A1&query_place_id=ChIJJfW_SAwL_RURP4zchhlsRRM"
             icon={<Bed />}
           />
           <PlaceCard
             title="فندق فيفاء الفاخر – Faifa Luxury Hotel"
-            description="يضم الفندق مقهى ومطلًا في الطابق العلوي."
-            englishDescription="Rooftop café with a scenic view."
+            description="خيار إقامة في فيفاء يضم مقهى ومطلًا علويًا، ويُنصح بالتأكد من التوفر والأسعار قبل الحجز."
+            englishDescription="Faifa accommodation with a rooftop café and viewpoint; check availability and prices before booking."
             mapLink="https://www.google.com/maps/search/?api=1&query=%D9%81%D9%86%D8%AF%D9%82%20%D9%81%D9%8A%D9%81%D8%A7%D8%A1%20%D8%A7%D9%84%D9%81%D8%A7%D8%AE%D8%B1%20%E2%80%93%20Faifa%20Luxury%20Hotel%20%D9%81%D9%8A%D9%81%D8%A7%D8%A1&query_place_id=ChIJYzGU3XgL_RUROH_ozRuHUsg"
             icon={<Bed />}
           />
           <PlaceCard
             title="فندق إيوان – Iwan Hotel"
-            description="يضم الفندق مقهى ومطلًا في الطابق العلوي."
-            englishDescription="Rooftop café with a scenic view."
+            description="فندق في فيفاء بمقهى ومطل في الطابق العلوي، ويمكن الاطلاع على آراء الزوار قبل اختيار الإقامة."
+            englishDescription="A Faifa hotel with a rooftop café and viewpoint; check visitor reviews before choosing your stay."
             mapLink="https://www.google.com/maps/search/?api=1&query=%D9%81%D9%86%D8%AF%D9%82%20%D8%A5%D9%8A%D9%88%D8%A7%D9%86%20%E2%80%93%20Iwan%20Hotel%20%D9%81%D9%8A%D9%81%D8%A7%D8%A1&query_place_id=ChIJJ9IjBAAN_RURcDbBphS0Gjo"
             icon={<Bed />}
           />
@@ -68,7 +68,7 @@ const Index = () => {
                 href="https://www.instagram.com/bieatsahlan" 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="inline-flex max-w-full items-center justify-center gap-1.5 rounded-xl border border-fuchsia-400/25 bg-fuchsia-500/10 px-2.5 py-2 text-[10px] font-medium leading-snug text-fuchsia-300 transition-colors hover:border-fuchsia-400/50 hover:bg-fuchsia-500/20 sm:px-3 sm:text-xs"
+                className="inline-flex max-w-full items-center justify-center gap-1.5 rounded-xl border border-fuchsia-400/25 bg-fuchsia-500/10 px-3 py-2 text-xs font-medium leading-snug text-fuchsia-300 transition-colors hover:border-fuchsia-400/50 hover:bg-fuchsia-500/20 sm:px-3 sm:text-xs"
               >
                 <Instagram size={14} className="shrink-0" />
                 <span>للحجز عبر إنستقرام</span>
@@ -158,6 +158,7 @@ const Index = () => {
           <PlaceCard
             title="سوق النفيعة الشعبي"
             description="سوق شعبي يتيح التعرف على المنتجات المحلية وأجواء التسوق في فيفاء."
+            englishDescription="A traditional market for local products and everyday shopping in Faifa."
             mapLink="https://www.google.com/maps/search/?api=1&query=%D8%B3%D9%88%D9%82%20%D8%A7%D9%84%D9%86%D9%81%D9%8A%D8%B9%D8%A9%20%D8%A7%D9%84%D8%B4%D8%B9%D8%A8%D9%8A%20%D9%81%D9%8A%D9%81%D8%A7%D8%A1&query_place_id=ChIJ2S9lTgAL_RURBexSPhTtbWM"
             icon={<Trees />}
           />

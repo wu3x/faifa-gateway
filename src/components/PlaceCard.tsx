@@ -88,7 +88,8 @@ const PlaceCard = ({ compact = false, title, description, englishDescription, ad
     }
     return { ar: raw, en: raw };
   };
-  const placeId = new URL(mapLink).searchParams.get("query_place_id");
+  let placeId: string | null = null;
+  try { placeId = new URL(mapLink).searchParams.get("query_place_id"); } catch { placeId = null; }
   const reviewsLink = placeId
     ? `https://search.google.com/local/reviews?placeid=${encodeURIComponent(placeId)}`
     : mapLink;
@@ -119,15 +120,15 @@ const PlaceCard = ({ compact = false, title, description, englishDescription, ad
             </span>
             <span dir="ltr" className="text-xs font-extrabold tabular-nums">{voteCount}</span>
           </button>
-          <span className="text-center text-[8px] leading-tight tracking-tight text-muted-foreground sm:text-[10px]">{hasVoted ? t("منحت المكان نجمة", "Star given") : t("امنح المكان نجمة", "Give a star")}</span>
+          <span className="text-center text-[11px] leading-tight tracking-tight text-muted-foreground sm:text-[10px]">{hasVoted ? t("منحت المكان نجمة", "Star given") : t("امنح المكان نجمة", "Give a star")}</span>
           </div>
         </div>
         <h3 className="relative text-sm font-bold leading-snug text-foreground sm:text-lg md:text-xl">{displayTitle}</h3>
-        {primaryDesc && <p className="relative mt-2 line-clamp-2 text-[11px] leading-5 text-muted-foreground sm:text-sm sm:leading-6">{primaryDesc}</p>}
+        {primaryDesc && <p className="relative mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">{primaryDesc}</p>}
         {additionalContent && <div className="relative mt-4 text-sm" onClick={e => e.stopPropagation()}>{additionalContent}</div>}
         <div className="relative mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 sm:pt-5">
-          {!hideReviews && <a href={reviewsLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[10px] font-bold text-primary transition hover:gap-2 sm:gap-2 sm:text-sm" aria-label={t("آراء الزوار", "Visitor reviews") + " " + displayTitle}><MessageCircle size={17} />{t("آراء الزوار", "Visitor reviews")}</a>}
-          <a href={mapLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-1.5 text-[10px] font-medium text-foreground transition hover:border-primary hover:text-primary sm:gap-1.5 sm:px-3 sm:py-2 sm:text-xs" aria-label={t("عرض الموقع على الخريطة", "View on map") + " " + displayTitle}><MapPin size={15} />{t("الموقع", "Location")}</a>
+          {!hideReviews && <a href={reviewsLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-primary transition hover:gap-2 sm:gap-2 sm:text-sm" aria-label={t("آراء الزوار", "Visitor reviews") + " " + displayTitle}><MessageCircle size={17} />{t("آراء الزوار", "Visitor reviews")}</a>}
+          <a href={mapLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary sm:gap-1.5 sm:px-3 sm:py-2 sm:text-xs" aria-label={t("عرض الموقع على الخريطة", "View on map") + " " + displayTitle}><MapPin size={15} />{t("الموقع", "Location")}</a>
         </div>
       </article>
     </div>
