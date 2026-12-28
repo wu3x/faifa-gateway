@@ -7,7 +7,6 @@ import Footer from "@/components/Footer";
 import CompactControlBar from "@/components/CompactControlBar";
 import BackToTop from "@/components/BackToTop";
 import InteractiveMap from "@/components/InteractiveMap";
-import FaifawiChat from "@/components/FaifawiChat";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 
@@ -442,7 +441,6 @@ const Index = () => {
 
       <Footer />
       <BackToTop />
-      <FaifawiChat />
     </div>
     </>
   );

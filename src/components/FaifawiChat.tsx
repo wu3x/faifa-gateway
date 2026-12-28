@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, Send, X } from "lucide-react";
+import { ArrowRight, MessageCircle, Send } from "lucide-react";
 import { faifawiReply, BOT_SUGGESTIONS, BotLink } from "@/lib/faifawiBot";
 
 interface Msg { from: "bot" | "user"; text: string; links?: BotLink[] }
@@ -33,27 +33,30 @@ const FaifawiChat = () => {
   return (
     <>
       <button
-        onClick={() => setOpen((o) => !o)}
-        aria-label="محادثة فيفاوي"
-        className="fixed bottom-5 left-5 z-50 flex items-center gap-2 rounded-full bg-amber-400 px-4 py-3 font-bold text-emerald-950 shadow-lg shadow-amber-400/30 transition hover:bg-amber-300"
+        onClick={() => setOpen(true)}
+        aria-label="محادثة ai فيفاء"
+        className="flex flex-col items-center gap-0.5"
       >
-        {open ? <X size={20} /> : <MessageCircle size={20} />}
-        فيفاوي
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-400 text-emerald-950 shadow-lg shadow-amber-400/30 transition hover:bg-amber-300">
+          <MessageCircle size={20} />
+        </span>
+        <span className="text-[10px] font-medium leading-none text-muted-foreground">ai فيفاء</span>
       </button>
 
       {open && (
         <div
           dir="rtl"
-          className="fixed bottom-20 left-4 right-4 z-50 mx-auto flex h-[70dvh] max-h-[560px] max-w-md flex-col overflow-hidden rounded-3xl border border-amber-400/30 bg-zinc-950/95 shadow-2xl backdrop-blur sm:left-5 sm:right-auto sm:w-[400px]"
+          className="fixed inset-0 z-50 mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-zinc-950 shadow-2xl sm:inset-x-4 sm:top-6 sm:h-[calc(100dvh-3rem)] sm:rounded-3xl sm:border sm:border-amber-400/30"
         >
-          <div className="flex items-center justify-between bg-emerald-950 px-4 py-3">
+          <div className="flex items-center gap-3 bg-emerald-950 px-4 py-3">
+            <button onClick={() => setOpen(false)} aria-label="رجوع" className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-sm font-medium text-emerald-100 transition hover:bg-white/20">
+              <ArrowRight size={16} />
+              رجوع
+            </button>
             <div>
-              <p className="font-bold text-amber-300">فيفاوي</p>
+              <p className="font-bold text-amber-300">ai فيفاء</p>
               <p className="text-xs text-emerald-100/70">رفيقك في فيفاء — أماكن ولهجة وزراعة</p>
             </div>
-            <button onClick={() => setOpen(false)} aria-label="إغلاق" className="rounded-full p-1.5 text-emerald-100 hover:bg-white/10">
-              <X size={18} />
-            </button>
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
