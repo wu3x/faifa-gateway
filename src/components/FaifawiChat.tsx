@@ -12,7 +12,7 @@ const FaifawiChat = () => {
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
-    { from: "bot", text: "هلا بك! نا فيفاوي 🌿 اسألني عن أماكن فيفاء، أو معنى كلمة من لهجتنا، أو وش يزرع الحين." },
+    { from: "bot", text: "هلا بك في فيفاء 🌿 نا جابر، اسألني عن مكان، أو معنى كلمة من لهجتنا، أو وش يزرع الحين." },
   ]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
