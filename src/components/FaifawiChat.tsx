@@ -1,0 +1,134 @@
+import { useEffect, useRef, useState } from "react";
+import { MessageCircle, Send, X } from "lucide-react";
+import { faifawiReply, BOT_SUGGESTIONS, BotLink } from "@/lib/faifawiBot";
+
+interface Msg { from: "bot" | "user"; text: string; links?: BotLink[] }
+
+const FaifawiChat = () => {
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [typing, setTyping] = useState(false);
+  const [msgs, setMsgs] = useState<Msg[]>([
+    { from: "bot", text: "هلا بك! نا فيفاوي 🌿 اسألني عن أماكن فيفاء، أو معنى كلمة من لهجتنا، أو وش يزرع الحين." },
+  ]);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [msgs, typing, open]);
+
+  const send = async (raw: string) => {
+    const text = raw.trim();
+    if (!text || typing) return;
+    setInput("");
+    setMsgs((m) => [...m, { from: "user", text }]);
+    setTyping(true);
+    const reply = await faifawiReply(text);
+    window.setTimeout(() => {
+      setTyping(false);
+      setMsgs((m) => [...m, { from: "bot", text: reply.text, links: reply.links }]);
+    }, 450);
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-label="محادثة فيفاوي"
+        className="fixed bottom-5 left-5 z-50 flex items-center gap-2 rounded-full bg-amber-400 px-4 py-3 font-bold text-emerald-950 shadow-lg shadow-amber-400/30 transition hover:bg-amber-300"
+      >
+        {open ? <X size={20} /> : <MessageCircle size={20} />}
+        فيفاوي
+      </button>
+
+      {open && (
+        <div
+          dir="rtl"
+          className="fixed bottom-20 left-4 right-4 z-50 mx-auto flex h-[70dvh] max-h-[560px] max-w-md flex-col overflow-hidden rounded-3xl border border-amber-400/30 bg-zinc-950/95 shadow-2xl backdrop-blur sm:left-5 sm:right-auto sm:w-[400px]"
+        >
+          <div className="flex items-center justify-between bg-emerald-950 px-4 py-3">
+            <div>
+              <p className="font-bold text-amber-300">فيفاوي</p>
+              <p className="text-xs text-emerald-100/70">رفيقك في فيفاء — أماكن ولهجة وزراعة</p>
+            </div>
+            <button onClick={() => setOpen(false)} aria-label="إغلاق" className="rounded-full p-1.5 text-emerald-100 hover:bg-white/10">
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
+            {msgs.map((m, i) => (
+              <div key={i} className={m.from === "user" ? "flex justify-start" : "flex justify-end"}>
+                <div
+                  className={
+                    m.from === "user"
+                      ? "max-w-[85%] whitespace-pre-line rounded-2xl rounded-bl-md bg-amber-400 px-3.5 py-2.5 text-sm leading-relaxed text-emerald-950"
+                      : "max-w-[85%] whitespace-pre-line rounded-2xl rounded-br-md bg-zinc-800 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-100"
+                  }
+                >
+                  {m.text}
+                  {m.links && m.links.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {m.links.map((l) => (
+                        <a
+                          key={l.label + l.url}
+                          href={l.url}
+                          target={l.url.startsWith("tel:") ? undefined : "_blank"}
+                          rel="noopener noreferrer"
+                          className="rounded-full border border-amber-400/50 px-2.5 py-1 text-xs font-medium text-amber-300 transition hover:bg-amber-400 hover:text-emerald-950"
+                        >
+                          {l.label}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            {typing && (
+              <div className="flex justify-end">
+                <div className="rounded-2xl rounded-br-md bg-zinc-800 px-3.5 py-2.5 text-sm text-zinc-400">فيفاوي يكتب…</div>
+              </div>
+            )}
+            <div ref={bottomRef} />
+          </div>
+
+          <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
+            {BOT_SUGGESTIONS.map((s) => (
+              <button
+                key={s}
+                onClick={() => send(s)}
+                className="shrink-0 rounded-full border border-emerald-400/40 px-3 py-1.5 text-xs text-emerald-200 transition hover:bg-emerald-400/20"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+
+          <form
+            className="flex items-center gap-2 border-t border-white/10 px-3 py-2.5"
+            onSubmit={(e) => { e.preventDefault(); send(input); }}
+          >
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="اسأل فيفاوي…"
+              aria-label="اسأل فيفاوي"
+              className="flex-1 rounded-full bg-zinc-800 px-4 py-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-400/60"
+            />
+            <button
+              type="submit"
+              aria-label="إرسال"
+              className="rounded-full bg-amber-400 p-2.5 text-emerald-950 transition hover:bg-amber-300 disabled:opacity-40"
+              disabled={!input.trim() || typing}
+            >
+              <Send size={18} className="-scale-x-100" />
+            </button>
+          </form>
+        </div>
+      )}
+    </>
+  );
+};
+
+export default FaifawiChat;
