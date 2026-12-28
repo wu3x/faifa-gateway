@@ -34,13 +34,13 @@ const FaifawiChat = () => {
     <>
       <button
         onClick={() => setOpen(true)}
-        aria-label="محادثة ai فيفاء"
+        aria-label="محادثة سولف مع جابر ai"
         className="flex flex-col items-center gap-0.5"
       >
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-400 text-emerald-950 shadow-lg shadow-amber-400/30 transition hover:bg-amber-300">
           <MessageCircle size={20} />
         </span>
-        <span className="text-[10px] font-medium leading-none text-muted-foreground">ai فيفاء</span>
+        <span className="text-[10px] font-medium leading-none text-muted-foreground">سولف مع جابر ai</span>
       </button>
 
       {open && (
@@ -54,7 +54,7 @@ const FaifawiChat = () => {
               رجوع
             </button>
             <div>
-              <p className="font-bold text-amber-300">ai فيفاء</p>
+              <p className="font-bold text-amber-300">سولف مع جابر ai</p>
               <p className="text-xs text-emerald-100/70">رفيقك في فيفاء — أماكن ولهجة وزراعة</p>
             </div>
           </div>
