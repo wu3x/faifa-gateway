@@ -1,5 +1,15 @@
 import { STARTER_VOTES } from "./starterVotes.js";
-const categories = new Set(["hotels", "parks", "cafes"]);
+const categories = new Set(["hotels", "parks", "cafes", "photo-spots"]);
+// Best-effort per-isolate rate limit; Cloudflare dashboard rules remain the durable layer.
+const hits = new Map();
+function rateLimited(request, limit, windowMs) {
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const now = Date.now();
+  const recent = (hits.get(ip) || []).filter(t => now - t < windowMs);
+  recent.push(now); hits.set(ip, recent);
+  if (hits.size > 5000) hits.clear();
+  return recent.length > limit;
+}
 const withStarter = (category, rows) => {
   const counts = {...(STARTER_VOTES[category] || {})};
   for (const row of rows || []) counts[row.place_id] = (counts[row.place_id] || 0) + Number(row.votes);
@@ -7,6 +17,7 @@ const withStarter = (category, rows) => {
 };
 const response = (body, status, headers) => new Response(JSON.stringify(body), {status, headers});
 export async function handleVotes(request, env, headers) {
+  if (rateLimited(request, request.method === "POST" ? 20 : 120, 60000)) return response({error:"Too many requests"},429,headers);
   if (!env.VOTES_DB) return response({error:"Voting database not configured"},503,headers);
   const url = new URL(request.url);
   const category = request.method === "GET" ? url.searchParams.get("category") : null;

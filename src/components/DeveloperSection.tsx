@@ -44,7 +44,7 @@ const DeveloperSection = ({ children }: { children?: ReactNode }) => {
     <section className="flex w-full items-end justify-center gap-2 sm:gap-4" id="developer">
       {/* Developer */}
       <div className="order-2 flex min-w-0 flex-1 flex-col items-center gap-1.5">
-        <p className="text-[10px] sm:text-[11px] text-muted-foreground tracking-wide whitespace-nowrap">
+        <p className="text-[11px] sm:text-xs text-muted-foreground tracking-wide whitespace-nowrap">
           {t('مطور الموقع "روح"', 'Website Developer "Rouh"')}
         </p>
         <a
@@ -57,10 +57,10 @@ const DeveloperSection = ({ children }: { children?: ReactNode }) => {
           <img
             src={developerAvatar}
             alt={t("روح", "Rouh")}
-            className="hidden sm:block w-5 h-5 rounded-full object-cover border border-purple-100"
+            loading="lazy" decoding="async" className="hidden sm:block w-5 h-5 rounded-full object-cover border border-purple-100"
           />
           <Instagram className="w-4 h-4 sm:w-5 sm:h-5 text-purple-900" />
-          <span className="text-[10px] sm:text-sm font-medium text-purple-900 whitespace-nowrap">wu3x</span>
+          <span className="text-xs sm:text-sm font-medium text-purple-900 whitespace-nowrap">wu3x</span>
         </a>
       </div>
 
@@ -78,7 +78,7 @@ const DeveloperSection = ({ children }: { children?: ReactNode }) => {
               <img
                 src={stcPayLogo}
                 alt="stc pay"
-                className="h-4 sm:h-5 w-auto max-w-[38px] sm:max-w-none shrink-0 object-contain"
+                loading="lazy" decoding="async" className="h-4 sm:h-5 w-auto max-w-[38px] sm:max-w-none shrink-0 object-contain"
               />
               <span className="text-[11px] sm:text-sm font-medium text-purple-900 whitespace-nowrap">
                 <span className="sm:hidden">{t("دعم", "Support")}</span><span className="hidden sm:inline">{t("دعم عبر stc pay", "Support via stc pay")}</span>
@@ -98,7 +98,7 @@ const DeveloperSection = ({ children }: { children?: ReactNode }) => {
                   <img
                     src={stcPayQr}
                     alt={t("رمز stc pay", "stc pay QR code")}
-                    className="w-full h-full object-contain"
+                    loading="lazy" decoding="async" className="w-full h-full object-contain"
                   />
                 </div>
               </div>
@@ -134,7 +134,7 @@ const DeveloperSection = ({ children }: { children?: ReactNode }) => {
           </DialogContent>
         </Dialog>
       </div>
-      {children && <div className="order-3 flex min-w-0 flex-1 flex-col items-center gap-1.5"><span aria-hidden="true" className="text-[10px] sm:text-[11px] opacity-0 select-none">مشاركة الموقع</span>{children}</div>}
+      {children && <div className="order-3 flex min-w-0 flex-1 flex-col items-center gap-1.5"><span aria-hidden="true" className="text-[11px] sm:text-xs opacity-0 select-none">مشاركة الموقع</span>{children}</div>}
     </section>
   );
 };

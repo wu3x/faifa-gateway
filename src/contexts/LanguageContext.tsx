@@ -12,11 +12,13 @@ interface LanguageContextValue {
 const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
 
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
-  // Always start in Arabic on first load per requirement.
-  const [lang, setLangState] = useState<Lang>("ar");
+  const [lang, setLangState] = useState<Lang>(() => {
+    try { return localStorage.getItem("faifa-language") === "en" ? "en" : "ar"; } catch { return "ar"; }
+  });
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l);
+    try { localStorage.setItem("faifa-language", l); } catch { /* storage unavailable */ }
     if (typeof document !== "undefined") {
       document.documentElement.lang = l;
       document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
