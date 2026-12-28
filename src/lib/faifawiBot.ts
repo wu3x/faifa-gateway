@@ -7,7 +7,7 @@ import { PLACE_INFO } from "./placeReviews";
 import { STARTER_VOTES } from "./starterVotes";
 
 export interface BotLink { label: string; url: string }
-export interface BotReply { text: string; links?: BotLink[] }
+export interface BotReply { text: string; links?: BotLink[]; cards?: string[] }
 
 // [الكلمة كما في ملفات أحمد، معناها]
 const DICT: [string, string][] = [
@@ -146,7 +146,7 @@ function describePlace(p: BotPlace, lead: string): BotReply {
   let text = `${lead} ${p.title.split(" – ")[0]}. ${p.desc}`;
   if (info?.reviews?.length) text += `\nقال عنه زائر: «${info.reviews[0].text}» — ${info.reviews[0].author} (من آراء Google Maps)`;
   if (info?.phone) text += `\nرقم التواصل: ${info.phone}`;
-  return { text, links: placeLinks(p) };
+  return { text, cards: [p.title] };
 }
 function findPlace(q: string): BotPlace | undefined {
   const words = norm(q).split(" ").filter((w) => w.length > 2);
@@ -267,14 +267,14 @@ export async function faifawiReply(raw: string): Promise<BotReply> {
       ], turn);
       return {
         text: lead + "\n" + top.map((p, i) => `${i + 1}. ${p.title.split(" – ")[0]} — ${p.desc}`).join("\n"),
-        links: top.map((p) => ({ label: p.title.split(" – ")[0], url: p.map })),
+        cards: top.map((p) => p.title),
       };
     }
     const park = BOT_PLACES.filter((p) => p.cat === "parks").sort((a, b) => votesOf(b) - votesOf(a))[0];
     const cafe = BOT_PLACES.filter((p) => p.cat === "cafes").sort((a, b) => votesOf(b) - votesOf(a))[0];
     return {
       text: `أبدأ بـ${park.title.split(" – ")[0]} للإطلالة، وبعدها ${cafe.title.split(" – ")[0]} للقهوة فوق الغيم. ذا مشوار يفشي قوي.`,
-      links: [...placeLinks(park).slice(0, 1), ...placeLinks(cafe).slice(0, 1)],
+      cards: [park.title, cafe.title],
     };
   }
   if (cat && /قائمه|قائمة|كل|وش عندكم|عدد|كم/.test(n)) {

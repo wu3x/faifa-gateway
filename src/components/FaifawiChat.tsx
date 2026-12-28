@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, MessageCircle, Send } from "lucide-react";
 import { faifawiReply, BOT_SUGGESTIONS, BotLink } from "@/lib/faifawiBot";
+import { BOT_PLACES } from "@/lib/placesData";
+import { PLACE_INFO } from "@/lib/placeReviews";
+import { STARTER_VOTES } from "@/lib/starterVotes";
 
-interface Msg { from: "bot" | "user"; text: string; links?: BotLink[] }
+interface Msg { from: "bot" | "user"; text: string; links?: BotLink[]; cards?: string[] }
 
 const FaifawiChat = () => {
   const [open, setOpen] = useState(false);
@@ -26,7 +29,7 @@ const FaifawiChat = () => {
     const reply = await faifawiReply(text);
     window.setTimeout(() => {
       setTyping(false);
-      setMsgs((m) => [...m, { from: "bot", text: reply.text, links: reply.links }]);
+      setMsgs((m) => [...m, { from: "bot", text: reply.text, links: reply.links, cards: reply.cards }]);
     }, 450);
   };
 
@@ -70,6 +73,40 @@ const FaifawiChat = () => {
                   }
                 >
                   {m.text}
+
+                  {m.cards && m.cards.length > 0 && (
+                    <div className="mt-2.5 space-y-2">
+                      {m.cards.map((title) => {
+                        const place = BOT_PLACES.find((p) => p.title === title);
+                        if (!place) return null;
+                        const info = PLACE_INFO[place.title];
+                        const stars = STARTER_VOTES[place.cat]?.[place.title];
+                        return (
+                          <div key={title} className="rounded-2xl border border-amber-400/30 bg-zinc-900 p-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-bold text-zinc-50">{place.title.split(" – ")[0]}</p>
+                              {typeof stars === "number" && (
+                                <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-bold text-amber-300">
+                                  <Star size={12} fill="currentColor" /> {stars}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-400">{place.desc}</p>
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              <a href={place.map} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-emerald-950 transition hover:bg-amber-300">
+                                <MapPin size={13} /> الموقع على الخريطة
+                              </a>
+                              {info?.phone && (
+                                <a href={`tel:${info.phone}`} className="flex items-center gap-1 rounded-full border border-emerald-400/50 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-400/20">
+                                  <Phone size={13} /> {info.phone}
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                   {m.links && m.links.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {m.links.map((l) => (
