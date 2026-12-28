@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, MessageCircle, Send } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowRight, MapPin, MessageCircle, Phone, Send, Star } from "lucide-react";
 import { faifawiReply, BOT_SUGGESTIONS, BotLink } from "@/lib/faifawiBot";
 import { BOT_PLACES } from "@/lib/placesData";
 import { PLACE_INFO } from "@/lib/placeReviews";
@@ -19,6 +20,13 @@ const FaifawiChat = () => {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgs, typing, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
 
   const send = async (raw: string) => {
     const text = raw.trim();
@@ -40,16 +48,16 @@ const FaifawiChat = () => {
         aria-label="محادثة سولف مع جابر ai"
         className="flex flex-col items-center gap-0.5"
       >
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-400 text-emerald-950 shadow-lg shadow-amber-400/30 transition hover:bg-amber-300">
-          <MessageCircle size={20} />
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-emerald-950 shadow-md shadow-amber-400/30 transition hover:bg-amber-300">
+          <MessageCircle size={16} />
         </span>
-        <span className="text-[10px] font-medium leading-none text-muted-foreground">سولف مع جابر ai</span>
+        <span className="whitespace-nowrap text-[10px] font-medium leading-none text-muted-foreground">سولف مع جابر ai</span>
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
           dir="rtl"
-          className="fixed inset-0 z-50 mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-zinc-950 shadow-2xl sm:inset-x-4 sm:top-6 sm:h-[calc(100dvh-3rem)] sm:rounded-3xl sm:border sm:border-amber-400/30"
+          className="fixed inset-0 z-[9999] mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-zinc-950 shadow-2xl sm:inset-x-4 sm:top-6 sm:h-[calc(100dvh-3rem)] sm:rounded-3xl sm:border sm:border-amber-400/30"
         >
           <div className="flex items-center gap-3 bg-emerald-950 px-4 py-3">
             <button onClick={() => setOpen(false)} aria-label="رجوع" className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-sm font-medium text-emerald-100 transition hover:bg-white/20">
@@ -165,7 +173,8 @@ const FaifawiChat = () => {
               <Send size={18} className="-scale-x-100" />
             </button>
           </form>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
