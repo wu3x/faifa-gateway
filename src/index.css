@@ -262,3 +262,20 @@
   .faifa-vote-burst, .faifa-vote-fly { animation: none !important; }
   .faifa-vote-fly { display: none; }
 }
+
+/* Visual upgrade: hero motion, gallery, dark map */
+@keyframes faifa-kenburns { 0% { transform: scale(1.02); } 100% { transform: scale(1.12) translateY(-1.5%); } }
+.faifa-hero-img { animation: faifa-kenburns 24s ease-in-out infinite alternate; will-change: transform; }
+@keyframes faifa-gallery-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+.faifa-gallery-backdrop { animation: faifa-gallery-in .25s ease-out; }
+.faifa-gallery-card { animation: faifa-gallery-in .32s cubic-bezier(.2,.9,.25,1.15); }
+.faifa-no-scrollbar::-webkit-scrollbar { display: none; }
+.faifa-map-dark .maplibregl-canvas { filter: invert(92%) hue-rotate(185deg) saturate(.55) brightness(.92) contrast(.95); }
+.faifa-map-dark .maplibregl-ctrl-attrib { background: rgba(10,25,22,.75) !important; color: #cfe3d8 !important; }
+.faifa-map-dark .maplibregl-ctrl-attrib a { color: #fcd34d !important; }
+.faifa-map-dark .maplibregl-ctrl-group { background: rgba(13,36,32,.92) !important; border: 1px solid rgba(252,211,77,.35); }
+.faifa-map-dark .maplibregl-ctrl-group button + button { border-top-color: rgba(255,255,255,.15) !important; }
+.faifa-map-dark .maplibregl-ctrl-icon { filter: invert(1); }
+@media (prefers-reduced-motion: reduce) {
+  .faifa-hero-img, .faifa-gallery-backdrop, .faifa-gallery-card { animation: none !important; }
+}

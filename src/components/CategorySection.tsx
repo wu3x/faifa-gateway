@@ -77,7 +77,7 @@ const CategorySection = ({ id, title, icon, children }: CategorySectionProps) =>
   }).sort((a, b) => (counts[b.key] || 0) - (counts[a.key] || 0) || a.index - b.index);
 
   return (
-    <section id={id} className="scroll-mt-28 py-6 md:py-12">
+    <section id={id} className="scroll-mt-28 py-8 md:py-14">
       <div className="mb-8 flex flex-col gap-5 border-b border-border/70 pb-7 md:mb-10 md:flex-row md:items-end md:justify-between">
         <div>
           <div className="mb-4 flex items-center gap-3 text-primary"><span className="text-xs font-bold tracking-[.2em]">{detail?.number}</span><span className="h-px w-10 bg-primary/40" /><span className="text-xs font-medium">{t("دليل فيفاء", "FAIFA GUIDE")}</span></div>
@@ -98,7 +98,7 @@ const CategorySection = ({ id, title, icon, children }: CategorySectionProps) =>
         </div>
       )}
       <div className="mb-4 text-xs text-muted-foreground">{cards.length} {lang === "ar" ? (cards.length === 1 ? "مكان" : cards.length === 2 ? "مكانان" : cards.length >= 3 && cards.length <= 10 ? "أماكن" : "مكانًا") : (cards.length === 1 ? "place" : "places")}</div>
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
         {cards.map(({child,key}) => <div key={key} className="min-w-0 [&>article]:h-full">{cloneElement(child as React.ReactElement<any>, { compact: true, voteCount: counts[key] || 0, hasVoted: choice === key, onVote: () => vote(key), voteDisabled: busy || !ready, celebrating: celebrating === key, onCelebrationEnd: () => setCelebrating(null) })}</div>)}
       </div>
     </section>

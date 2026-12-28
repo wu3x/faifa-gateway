@@ -8,11 +8,12 @@ const Navigation = () => {
   const [glowIndex, setGlowIndex] = useState(-1);
   const [showGuideText, setShowGuideText] = useState(false);
   const [activeSection, setActiveSection] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 10);
+    const onScroll = () => { setIsScrolled(window.scrollY > 10); const max = document.documentElement.scrollHeight - window.innerHeight; setProgress(max > 0 ? Math.min(1, window.scrollY / max) : 0); };
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
@@ -101,7 +102,7 @@ const Navigation = () => {
               <li key={item.id} className="flex-shrink-0">
                 <button
                   onClick={() => scrollToSection(item.id)}
-                  className={`flex items-center gap-1.5 px-2 py-2 md:px-5 md:py-2.5 rounded-full transition-all duration-300 hover:bg-white/15 hover:text-white text-[11px] sm:text-sm md:text-base whitespace-nowrap ${isActive ? 'bg-white/20 text-white font-bold' : 'font-medium text-white/80'} ${isGlowing ? 'animate-nav-pulse ring-2 ring-primary/50' : ''}`}
+                  className={`flex items-center gap-1.5 px-2 py-2 md:px-5 md:py-2.5 rounded-full transition-all duration-300 hover:bg-white/15 hover:text-white text-xs sm:text-sm md:text-base whitespace-nowrap ${isActive ? 'bg-gradient-to-l from-amber-300 to-amber-200 text-[#183b32] font-black shadow-[0_6px_20px_rgba(251,191,36,.35)]' : 'font-medium text-white/80'} ${isGlowing ? 'animate-nav-pulse ring-2 ring-primary/50' : ''}`}
                   aria-label={item.ariaLabel}
                 >
                   <IconComponent className={`w-4 h-4 md:w-5 md:h-5 transition-transform duration-500 ${isGlowing ? 'animate-icon-bounce' : ''}`} />
@@ -111,6 +112,7 @@ const Navigation = () => {
             );
           })}
         </ul>
+        <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true"><div className="h-full rounded-full bg-gradient-to-l from-amber-200 to-amber-400 transition-[width] duration-150" style={{ width: `${progress * 100}%` }} /></div>
         {/* Guide text */}
         <div className={`text-center transition-all duration-500 ${showGuideText ? 'opacity-100 max-h-10 pb-2' : 'opacity-0 max-h-0 overflow-hidden pb-0'}`}>
           <span className="text-xs text-primary-foreground/70">{t("اختر ما يناسبك", "Choose what suits you")}</span>
