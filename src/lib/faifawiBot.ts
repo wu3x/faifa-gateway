@@ -338,53 +338,128 @@ const DIALECT_PHRASES: [string, string][] = [
 ];
 
 
-// ردود أحمد الحرفية على عبارات السوالف، بمطابقة مطبعة
-// (همزات وتشكيل ومسافات وحروف مكررة) عشان يفهم الصيغ القريبة.
+// ردود أحمد الحرفية على عبارات السوالف، بفهم قصد مو مطابقة حرفية.
 export const BOT_NAME_KEY = "jaber-ai-visitor-name";
 let awaitingName = false;
-
+// فهم القصد مو المطابقة الحرفية: توحيد الكتابة (انتا=انت، ة=ه، ى=ي،
+// همزات وتشكيل وترقيم وحروف مكررة ما تفرق)، فهم التركيب بأي ترتيب قريب
+// (منها انتا = انتا منها)، قبول غلطة حرف واحد بالكلمات الطويلة،
+// وتجاهل كلمات خفيفة حول العبارة. الكلمات القصيرة مطابقة دقيقة فقط
+// عشان ما تلخبط بين كلمات مختلفة المعنى (قات غير قاتل).
 const squeeze = (t: string) => t.replace(/(.)\1+/g, "$1");
-const exactSet = (items: string[]) => {
-  const set = new Set<string>();
-  for (const item of items) {
-    const n = norm(item);
-    set.add(n); set.add(n.replace(/ /g, ""));
-    set.add(squeeze(n)); set.add(squeeze(n.replace(/ /g, "")));
-  }
-  return set;
+const canonWord = (w: string) => {
+  let x = squeeze(norm(w).replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ـ/g, ""));
+  if (["انتا", "انته", "انتي"].includes(x)) x = "انت";
+  if (x === "مين") x = "من";
+  return x;
 };
-const AHMAD_REPLIES: [Set<string>, string][] = [
-  [exactSet(["كيفنت", "كي", "اخبارجه", "اخبارشه", "اخبارجم", "اخبارشم",
-    "اخبارك", "اخباركم", "اخبارجا", "اخبارشا"]),
-    "لله الحمد بخيرن وعلى خيرن.. واخبارجه ويل ايامجا؟"],
-  [exactSet(["مين انت", "منها انت", "منها انتا", "من انت", "من انتا", "مين انتا"]),
-    "انا جابر زعم ما عرفتني؟"],
-  [exactSet(["هيا ننشر", "ننشر", "نسيمط", "نهيش"]), "هيا"],
-  [exactSet(["تخضيرة", "تخضيره", "امتخضيرة", "امتخضيره", "امقات", "قات", "قاتن",
-    "ينا بو", "تخرينة", "تخزينه", "تخزن", "خطرين", "امصالح", "بسطه", "بسطة",
-    "نبسط", "امبسطة", "امبسطه", "عودين", "ينا بو شين",
-    "ينها امتخضيره", "ينها امتخضيرة", "بو شين",
-    "ينا بو تخضيرة", "ينا بو تخضيره"]), "عدمن والله"],
-  [exactSet(["هي", "جاب", "جابر", "جبرم", "اجاب", "يا جابر", "هي جابر"]), "مه منتا ميد"],
-  [exactSet(["تحبني", "انتا تحبني", "انت تحبني"]), "اي عارني فديه"],
-  [exactSet(["هاي", "هلا", "سلام"]), "هلا والله"],
-  [exactSet(["احم"]), "كزه"],
-  [exactSet(["تعه"]), "ينا؟"],
-  [exactSet(["انكتم", "انطم", "ابستم", "سد كلحتجه", "سد كلحتشه"]), "مه استورن😔؟"],
+const canonTokens = (s: string) => norm(s).split(" ").filter(Boolean).map(canonWord);
+// كلمات خفيفة حول العبارة ما تغير القصد
+const LIGHT = new Set(["يا", "طيب", "يعني", "بس", "واله", "ياخي", "تكفي", "لو", "سمحت", "اليوم", "الحين", "وش", "ايش", "جابر"].map(canonWord));
+
+type Intent = { tokens: string[]; reply: string; strong: boolean };
+// strong: عبارة واضحة القصد تقبل كلمتين زايدتين حولها (ابغى قات الحين)،
+// والنداء والسلام لا، عشان ما يسرقون سؤالا حقيقيا (جابر وين اروح).
+const intentGroup = (phrases: string[], reply: string, strong = true): Intent[] =>
+  phrases.map((p) => ({ tokens: canonTokens(p), reply, strong }));
+const INTENTS: Intent[] = [
+  ...intentGroup(["كيفنت", "كي", "اخبارجه", "اخبارشه", "اخبارجم", "اخبارشم",
+    "اخبارك", "اخباركم", "اخبارجا", "اخبارشا"],
+    "لله الحمد بخيرن وعلى خيرن.. واخبارجه ويل ايامجا؟"),
+  ...intentGroup(["منها انت", "من انت", "مين انت"], "انا جابر زعم ما عرفتني؟"),
+  ...intentGroup(["هيا ننشر", "ننشر", "نسيمط", "نهيش"], "هيا"),
+  ...intentGroup(["تخضيرة", "امتخضيرة", "امقات", "قات", "قاتن",
+    "ينا بو", "تخرينة", "تخزينه", "تخزن", "خطرين", "امصالح", "بسطه",
+    "نبسط", "امبسطة", "عودين", "ينا بو شين",
+    "ينها امتخضيرة", "بو شين", "ينا بو تخضيرة"], "عدمن والله"),
+  ...intentGroup(["هي", "جاب", "جابر", "جبرم", "اجاب"], "مه منتا ميد", false),
+  ...intentGroup(["تحبني", "انت تحبني"], "اي عارني فديه"),
+  ...intentGroup(["هاي", "هلا", "سلام", "السلام عليكم", "عليكم السلام"], "هلا والله", false),
+  ...intentGroup(["احم"], "كزه", false),
+  ...intentGroup(["تعه"], "ينا؟", false),
+  ...intentGroup(["انكتم", "انطم", "ابستم", "سد كلحتجه", "سد كلحتشه"], "مه استورن😔؟"),
+  ...intentGroup(["تعرفني", "انت تعرفني"], "__تعرفني__"),
 ];
+
+// مسافة حرف واحد (تبديل أو زيادة أو نقصان)
+function edit1(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, diffs = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++diffs > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else { i++; j++; }
+  }
+  return diffs + (a.length - i) + (b.length - j) <= 1;
+}
+// 2 مطابقة دقيقة، 1 غلطة حرف مقبولة، 0 لا
+function tokenMatch(input: string, pattern: string): number {
+  if (input === pattern) return 2;
+  if (pattern.length < 5) return 0; // القصيرة دقيقة فقط
+  // سقوط هاء أخيرة شائع: تخضير = تخضيره
+  if (pattern.endsWith("ه") && pattern.length >= 6 && input === pattern.slice(0, -1)) return 1;
+  if (input[0] !== pattern[0]) return 0;
+  if (input[input.length - 1] !== pattern[pattern.length - 1] && input.length !== pattern.length) return 0;
+  return edit1(input, pattern) ? 1 : 0;
+}
+
+function matchIntent(q: string): Intent | undefined {
+  const tokens = canonTokens(q);
+  if (!tokens.length) return undefined;
+  // سؤال عن معنى كلمة مو سوالف: وش معنى قات ما يرد عدمن
+  if (tokens.includes("معني") || (tokens.includes("كيف") && tokens.includes("اقول"))) return undefined;
+  const joined = tokens.join("");
+  let best: Intent | undefined; let bestScore = -1;
+  for (const intent of INTENTS) {
+    const p = intent.tokens;
+    let score = -1;
+    // ملزوقة أو مفصولة: منهاانتا / اخبار جه
+    const joinedPattern = p.join("");
+    if (squeeze(joined) === squeeze(joinedPattern) || squeeze(joined) === squeeze(joinedPattern.replace("انت", "انتا"))) {
+      score = 100 + p.length * 10;
+    } else {
+      // نافذة متصلة أو ترتيب معكوس لعبارات كلمتين
+      const windows: { quality: number; extras: string[] }[] = [];
+      for (let s = 0; s + p.length <= tokens.length; s++) {
+        const quality = p.reduce((sum, pw, k) => sum + tokenMatch(tokens[s + k], pw), 0);
+        if (quality >= p.length) windows.push({ quality, extras: [...tokens.slice(0, s), ...tokens.slice(s + p.length)] });
+      }
+      if (p.length === 2 && tokens.length >= 2) {
+        for (let a = 0; a < tokens.length; a++) for (let b = 0; b < tokens.length; b++) {
+          if (a === b) continue;
+          const quality = tokenMatch(tokens[a], p[0]) + tokenMatch(tokens[b], p[1]);
+          if (quality >= 2) windows.push({ quality, extras: tokens.filter((_, k) => k !== a && k !== b) });
+        }
+      }
+      for (const w of windows) {
+        const extrasOk = w.extras.every((t) => LIGHT.has(t)) || (intent.strong && w.extras.length <= 2);
+        if (!extrasOk) continue;
+        score = Math.max(score, w.quality * 10 + p.length * 10 - w.extras.length * 2);
+      }
+    }
+    if (score > bestScore) { bestScore = score; best = intent; }
+  }
+  return bestScore >= 0 ? best : undefined;
+}
 
 function storedName(): string | null {
   try { return localStorage.getItem(BOT_NAME_KEY); } catch { return null; }
 }
 
 function ahmadReply(q: string, n: string): BotReply | undefined {
-  // تعرفني: إن عرف اسمه من قبل يعترف، وإلا يسأله ويحفظه بجهازه
-  if (exactSet(["تعرفني", "انت تعرفني", "انتا تعرفني"]).has(n) ||
-      exactSet(["تعرفني", "انت تعرفني", "انتا تعرفني"]).has(squeeze(n))) {
-    const name = storedName();
-    if (name) return { text: `اي والله اعرفك يا ${name}` };
-    awaitingName = true;
-    return { text: "لا والله منها انتا؟" };
+  void n;
+  const intent = matchIntent(q);
+  if (intent) {
+    awaitingName = false;
+    if (intent.reply === "__تعرفني__") {
+      const name = storedName();
+      if (name) return { text: `اي والله اعرفك يا ${name}` };
+      awaitingName = true;
+      return { text: "لا والله منها انتا؟" };
+    }
+    return { text: intent.reply };
   }
   // رد الزائر باسمه بعد سؤاله: يحفظ بجهازه فقط
   if (awaitingName) {
@@ -398,10 +473,6 @@ function ahmadReply(q: string, n: string): BotReply | undefined {
       try { localStorage.setItem(BOT_NAME_KEY, name); } catch { /* جهاز الزائر فقط */ }
       return { text: `تشرفت بك يا ${name}` };
     }
-  }
-  const keys = [n, n.replace(/ /g, ""), squeeze(n), squeeze(n.replace(/ /g, ""))];
-  for (const [set, reply] of AHMAD_REPLIES) {
-    if (keys.some((k) => set.has(k))) return { text: reply };
   }
   return undefined;
 }
