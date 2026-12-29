@@ -90,7 +90,11 @@ const FaifawiChat = () => {
     setInput("");
     setMsgs((m) => [...m, { from: "user", text }]);
     setTyping(true);
-    const reply = await faifawiReply(text);
+    const history = msgs
+      .filter((m) => m.teach === undefined)
+      .slice(-8)
+      .map((m) => ({ role: m.from === "user" ? "user" as const : "assistant" as const, content: m.text }));
+    const reply = await faifawiReply(text, history);
     window.setTimeout(() => {
       setTyping(false);
       setMsgs((m) => [...m, { from: "bot", text: reply.text, links: reply.links, cards: reply.cards, teach: reply.teach }]);
@@ -213,7 +217,7 @@ const FaifawiChat = () => {
             ))}
             {typing && (
               <div className="flex justify-end">
-                <div className="rounded-2xl rounded-br-md bg-zinc-800 px-3.5 py-2.5 text-sm text-zinc-400">فيفاوي يكتب…</div>
+                <div className="rounded-2xl rounded-br-md bg-zinc-800 px-3.5 py-2.5 text-sm text-zinc-400">جابر يكتب…</div>
               </div>
             )}
             <div ref={bottomRef} />

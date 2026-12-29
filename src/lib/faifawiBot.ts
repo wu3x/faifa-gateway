@@ -1,13 +1,15 @@
-// فيفاوي: محرك رد محلي داخل الموقع، بدون أي خادم أو رصيد.
-// مصادره: ملفات أحمد (دليل النطق وتركيب الجمل للهجة الفيفية + الجدول الزراعي)
-// وبيانات أماكن الموقع وآراء الزوار وأرقام التواصل الموجودة أصلاً بالموقع.
-// قاعدة صارمة: لا يخترع معنى كلمة؛ إن لم يجدها في ملفاته قال «مدري والله علمني».
+// سولف مع جابر ai: بوت طبيعي بخلفية لهجة فيفاء من ملفات أحمد ويتعلم.
+// الردود الجاهزة اللي أملاها أحمد وأسئلة المعنى والأماكن والطقس والزراعة
+// تعالج محليا أولا حرفيا، والسوالف الطبيعية تروح لذكاء Workers AI بالحساب
+// الجديد المنفصل، وإذا خلصت الحصة أو فشل يرجع للردود المحلية بدون ما يوقف.
+// قاعدة صارمة: لا يخترع معنى كلمة؛ إن لم يجدها قال «مدري وش معناها بس علمني».
 import { BOT_PLACES, BotPlace } from "./placesData";
 import { PLACE_INFO } from "./placeReviews";
 import { STARTER_VOTES } from "./starterVotes";
 
 export interface BotLink { label: string; url: string }
-export interface BotReply { text: string; links?: BotLink[]; cards?: string[]; teach?: string }
+export interface BotReply { text: string; links?: BotLink[]; cards?: string[]; teach?: string; ai?: boolean }
+export interface BotHistoryMsg { role: "user" | "assistant"; content: string }
 export const JABER_API = "https://faifa-jaber.fysl37394.workers.dev";
 // كلمات علّمها الزوار واعتمدها أحمد من لوحة التحكم: تصل البوت لكل الزوار
 let APPROVED: [string, string][] = [];
@@ -555,11 +557,57 @@ function ahmadReply(q: string, n: string): BotReply | undefined {
 
 const stripMarks = (t: string) => t.replace(/[\u064B-\u065F\u0670]/g, "");
 
-export async function faifawiReply(raw: string): Promise<BotReply> {
+// سياق خفيف لهذا السؤال من قاموس ملفات أحمد وبيانات الأماكن، يروح مع
+// المحادثة عشان الذكاء يجاوب من خلفية اللهجة مو من عنده. سقف صغير حماية للحصة.
+function relevantContext(q: string): string {
+  const n = norm(q);
+  const words = new Set(n.split(" ").filter((w) => w.length > 2));
+  const dictHits = allDict()
+    .filter(([k, m]) => {
+      const kn = norm(k);
+      return n.includes(kn) || norm(m).split(" ").some((w) => w.length > 3 && words.has(w));
+    })
+    .slice(0, 12)
+    .map(([k, m]) => `${stripMarks(k)} = ${m}`);
+  const placeHits = BOT_PLACES
+    .filter((p) => norm(p.title).split(" ").some((w) => w.length > 3 && words.has(w)))
+    .slice(0, 5)
+    .map((p) => `${p.title.split(" – ")[0]}: ${p.desc}`);
+  return [...dictHits, ...placeHits].join("\n").slice(0, 2000);
+}
+
+async function askAi(raw: string, history: BotHistoryMsg[]): Promise<string | null> {
+  try {
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 25000);
+    const r = await fetch(`${JABER_API}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [...history.slice(-7), { role: "user", content: raw.slice(0, 500) }],
+        context: relevantContext(raw),
+      }),
+      signal: ctrl.signal,
+    });
+    window.clearTimeout(timer);
+    if (!r.ok) return null;
+    const d = await r.json().catch(() => null);
+    return d?.ok && typeof d.text === "string" && d.text.trim() ? d.text.trim() : null;
+  } catch { return null; }
+}
+
+export async function faifawiReply(raw: string, history: BotHistoryMsg[] = []): Promise<BotReply> {
   await loadApprovedWords();
   const reply = await faifawiReplyInner(raw);
   if (reply.teach) reportUnknown(reply.teach);
-  return { ...reply, text: stripMarks(reply.text) };
+  // السوالف الطبيعية بس تروح للذكاء؛ الجاهز والمعنى والأماكن محلي حرفيا.
+  // إذا خلصت الحصة أو فشل، يبقى الرد المحلي ولا يوقف البوت.
+  if (reply.ai) {
+    const aiText = await askAi(raw.trim(), history);
+    if (aiText) return { text: stripMarks(aiText) };
+  }
+  const { ai: _ai, ...rest } = reply;
+  return { ...rest, text: stripMarks(reply.text) };
 }
 
 async function faifawiReplyInner(raw: string): Promise<BotReply> {
@@ -571,7 +619,7 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
   if (ahmad) return ahmad;
 
   // الطقس
-  if (/طقس|جو|حراره|مطر|غيم|برد|حر/.test(n) && !/مكان|مقهى|فندق/.test(n)) {
+  if (/طقس|جو|حراره|مطر|غيم|برد|حر/.test(n) && !/مكان|مقهى|فندق|رايك|رأيك/.test(n)) {
     try {
       const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=17.258&longitude=43.113&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia/Riyadh&forecast_days=2");
       const d = await r.json();
@@ -725,9 +773,10 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
     return { text: `«${single[0]}» معناها: ${single[1]}.` };
   }
 
-  // مو سؤال معنى: رد طبيعي بدون مربعي تعليم وبدون تسجيل مجهولة.
+  // سوالف طبيعية: تروح لذكاء Workers AI بخلفية اللهجة، وذا الرد المحلي
+  // احتياط إذا خلصت الحصة أو فشل. بدون مربعي تعليم وبدون تسجيل مجهولة؛
   // التعليم والتسجيل لأسئلة المعنى فقط (meaningMatch فوق).
-  return { text: "مدري والله، اسالني عن مكان اروح له، او معنى كلمة فيفية، او كيف الطقس بفيفاء" };
+  return { text: "مدري والله، اسالني عن مكان اروح له، او معنى كلمة فيفية، او كيف الطقس بفيفاء", ai: true };
 }
 
 export const BOT_SUGGESTIONS = [
