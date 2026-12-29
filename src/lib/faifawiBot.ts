@@ -331,6 +331,71 @@ const DIALECT_PHRASES: [string, string][] = [
   ["فمسوق", "في السوق، وام عندهم بدل ال التعريف"],
 ];
 
+
+// ردود أحمد الحرفية على عبارات السوالف، بمطابقة مطبعة
+// (همزات وتشكيل ومسافات وحروف مكررة) عشان يفهم الصيغ القريبة.
+export const BOT_NAME_KEY = "jaber-ai-visitor-name";
+let awaitingName = false;
+
+const squeeze = (t: string) => t.replace(/(.)\1+/g, "$1");
+const exactSet = (items: string[]) => {
+  const set = new Set<string>();
+  for (const item of items) {
+    const n = norm(item);
+    set.add(n); set.add(n.replace(/ /g, ""));
+    set.add(squeeze(n)); set.add(squeeze(n.replace(/ /g, "")));
+  }
+  return set;
+};
+const AHMAD_REPLIES: [Set<string>, string][] = [
+  [exactSet(["كيفنت", "كي", "اخبارجه", "اخبارشه", "اخبارجم", "اخبارشم"]),
+    "لله الحمد بخيرن وعلى خيرن.. واخبارجه ويل ايامجا؟"],
+  [exactSet(["مين انت", "منها انت", "من انت", "من انتا", "مين انتا"]),
+    "انا جابر زعم ما عرفتني؟"],
+  [exactSet(["هيا ننشر", "ننشر", "نسيمط", "نهيش"]), "هيا"],
+  [exactSet(["تخضيرة", "تخضيره", "امتخضيرة", "امتخضيره", "امقات", "قات", "قاتن",
+    "ينا بو", "تخرينة", "تخزينه", "تخزن", "خطرين", "امصالح", "بسطه", "بسطة",
+    "نبسط", "امبسطة", "امبسطه", "عودين", "ينا بو شين"]), "عدمن والله"],
+  [exactSet(["هي", "جاب", "جابر", "جبرم", "اجاب", "يا جابر", "هي جابر"]), "مه منتا ميد"],
+  [exactSet(["تحبني", "انتا تحبني", "انت تحبني"]), "اي عارني فديه"],
+  [exactSet(["هاي", "هلا", "سلام"]), "هلا والله"],
+  [exactSet(["احم"]), "كزه"],
+  [exactSet(["تعه"]), "ينا؟"],
+  [exactSet(["انكتم", "انطم", "ابستم", "سد كلحتجه", "سد كلحتشه"]), "مه استورن😔؟"],
+];
+
+function storedName(): string | null {
+  try { return localStorage.getItem(BOT_NAME_KEY); } catch { return null; }
+}
+
+function ahmadReply(q: string, n: string): BotReply | undefined {
+  // تعرفني: إن عرف اسمه من قبل يعترف، وإلا يسأله ويحفظه بجهازه
+  if (exactSet(["تعرفني", "انت تعرفني", "انتا تعرفني"]).has(n) ||
+      exactSet(["تعرفني", "انت تعرفني", "انتا تعرفني"]).has(squeeze(n))) {
+    const name = storedName();
+    if (name) return { text: `اي والله اعرفك يا ${name}` };
+    awaitingName = true;
+    return { text: "لا والله منها انتا؟" };
+  }
+  // رد الزائر باسمه بعد سؤاله: يحفظ بجهازه فقط
+  if (awaitingName) {
+    awaitingName = false;
+    const m = q.match(/^(?:انا|أنا|اسمي|معك|معاك)\s+([\u0600-\u06FF]{2,20}(?:\s+[\u0600-\u06FF]{2,20})?)$/)
+      ?? q.match(/^([\u0600-\u06FF]{2,20}(?:\s+[\u0600-\u06FF]{2,20})?)$/);
+    const stop = ["مدري", "لا", "اي", "ايه", "وش", "ليش", "كيف", "هلا", "سلام"];
+    if (m && !stop.includes(norm(m[1]))) {
+      const name = stripMarks(m[1].trim());
+      try { localStorage.setItem(BOT_NAME_KEY, name); } catch { /* جهاز الزائر فقط */ }
+      return { text: `تشرفت بك يا ${name}` };
+    }
+  }
+  const keys = [n, n.replace(/ /g, ""), squeeze(n), squeeze(n.replace(/ /g, ""))];
+  for (const [set, reply] of AHMAD_REPLIES) {
+    if (keys.some((k) => set.has(k))) return { text: reply };
+  }
+  return undefined;
+}
+
 const stripMarks = (t: string) => t.replace(/[\u064B-\u065F\u0670]/g, "");
 
 export async function faifawiReply(raw: string): Promise<BotReply> {
@@ -342,6 +407,9 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
   turn += 1;
   const q = raw.trim();
   const n = norm(q);
+
+  const ahmad = ahmadReply(q, n);
+  if (ahmad) return ahmad;
 
   // الطقس
   if (/طقس|جو|حراره|مطر|غيم|برد|حر/.test(n) && !/مكان|مقهى|فندق/.test(n)) {

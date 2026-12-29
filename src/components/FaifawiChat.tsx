@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, MapPin, MessageCircle, Phone, Send, Star } from "lucide-react";
-import { faifawiReply, BOT_SUGGESTIONS, BotLink } from "@/lib/faifawiBot";
+import { faifawiReply, BOT_SUGGESTIONS, BOT_NAME_KEY, BotLink } from "@/lib/faifawiBot";
 import { BOT_PLACES } from "@/lib/placesData";
 import { PLACE_INFO } from "@/lib/placeReviews";
 import { STARTER_VOTES } from "@/lib/starterVotes";
@@ -12,9 +12,16 @@ const FaifawiChat = () => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
-  const [msgs, setMsgs] = useState<Msg[]>([
-    { from: "bot", text: "هلا بك في فيفاء 🌿 نا جابر، اسألني عن مكان، أو معنى كلمة من لهجتنا، أو وش يزرع الحين." },
-  ]);
+  const [msgs, setMsgs] = useState<Msg[]>(() => {
+    let name: string | null = null;
+    try { name = localStorage.getItem(BOT_NAME_KEY); } catch { name = null; }
+    return [{
+      from: "bot",
+      text: name
+        ? `هلا بك يا ${name} في فيفاء 🌿 نا جابر، اسألني عن مكان، أو معنى كلمة من لهجتنا، أو وش يزرع الحين.`
+        : "هلا بك في فيفاء 🌿 نا جابر، اسألني عن مكان، أو معنى كلمة من لهجتنا، أو وش يزرع الحين.",
+    }];
+  });
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
