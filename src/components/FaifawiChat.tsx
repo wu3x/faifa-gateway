@@ -57,9 +57,9 @@ const FaifawiChat = () => {
       {open && createPortal(
         <div
           dir="rtl"
-          className="fixed inset-0 z-[9999] mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-zinc-950 shadow-2xl sm:inset-x-4 sm:top-6 sm:h-[calc(100dvh-3rem)] sm:rounded-3xl sm:border sm:border-amber-400/30"
+          className="fixed inset-0 z-[9999] mx-auto flex h-[100dvh] max-h-[100dvh] w-full max-w-full min-w-0 flex-col overflow-hidden bg-zinc-950 shadow-2xl sm:inset-x-4 sm:top-6 sm:h-[calc(100dvh-3rem)] sm:max-w-md sm:rounded-3xl sm:border sm:border-amber-400/30"
         >
-          <div className="flex items-center gap-3 bg-emerald-950 px-4 py-3">
+          <div className="flex w-full min-w-0 shrink-0 items-center gap-3 bg-emerald-950 px-4 py-3">
             <button onClick={() => setOpen(false)} aria-label="رجوع" className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-sm font-medium text-emerald-100 transition hover:bg-white/20">
               <ArrowRight size={16} />
               رجوع
@@ -70,29 +70,29 @@ const FaifawiChat = () => {
             </div>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
+          <div className="min-h-0 w-full min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3">
             {msgs.map((m, i) => (
               <div key={i} className={m.from === "user" ? "flex justify-start" : "flex justify-end"}>
                 <div
                   className={
                     m.from === "user"
-                      ? "max-w-[85%] whitespace-pre-line rounded-2xl rounded-bl-md bg-amber-400 px-3.5 py-2.5 text-sm leading-relaxed text-emerald-950"
-                      : "max-w-[85%] whitespace-pre-line rounded-2xl rounded-br-md bg-zinc-800 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-100"
+                      ? "min-w-0 max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-bl-md bg-amber-400 px-3.5 py-2.5 text-sm leading-relaxed text-emerald-950 [overflow-wrap:anywhere]"
+                      : "min-w-0 max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-br-md bg-zinc-800 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-100 [overflow-wrap:anywhere]"
                   }
                 >
                   {m.text}
 
                   {m.cards && m.cards.length > 0 && (
-                    <div className="mt-2.5 space-y-2">
+                    <div className="mt-2.5 w-full min-w-0 space-y-2">
                       {m.cards.map((title) => {
                         const place = BOT_PLACES.find((p) => p.title === title);
                         if (!place) return null;
                         const info = PLACE_INFO[place.title];
                         const stars = STARTER_VOTES[place.cat]?.[place.title];
                         return (
-                          <div key={title} className="rounded-2xl border border-amber-400/30 bg-zinc-900 p-3">
+                          <div key={title} className="w-full min-w-0 overflow-hidden rounded-2xl border border-amber-400/30 bg-zinc-900 p-3">
                             <div className="flex items-start justify-between gap-2">
-                              <p className="font-bold text-zinc-50">{place.title.split(" – ")[0]}</p>
+                              <p className="min-w-0 break-words font-bold text-zinc-50">{place.title.split(" – ")[0]}</p>
                               {typeof stars === "number" && (
                                 <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-bold text-amber-300">
                                   <Star size={12} fill="currentColor" /> {stars}
@@ -100,12 +100,12 @@ const FaifawiChat = () => {
                               )}
                             </div>
                             <p className="mt-1 text-xs leading-relaxed text-zinc-400">{place.desc}</p>
-                            <div className="mt-2.5 flex flex-wrap gap-1.5">
-                              <a href={place.map} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-emerald-950 transition hover:bg-amber-300">
+                            <div className="mt-2.5 flex w-full min-w-0 flex-wrap gap-1.5">
+                              <a href={place.map} target="_blank" rel="noopener noreferrer" className="flex max-w-full items-center gap-1 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-emerald-950 transition hover:bg-amber-300">
                                 <MapPin size={13} /> الموقع على الخريطة
                               </a>
                               {info?.phone && (
-                                <a href={`tel:${info.phone}`} className="flex items-center gap-1 rounded-full border border-emerald-400/50 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-400/20">
+                                <a href={`tel:${info.phone}`} className="flex max-w-full items-center gap-1 rounded-full border border-emerald-400/50 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-400/20">
                                   <Phone size={13} /> {info.phone}
                                 </a>
                               )}
@@ -116,7 +116,7 @@ const FaifawiChat = () => {
                     </div>
                   )}
                   {m.links && m.links.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                    <div className="mt-2 flex w-full min-w-0 flex-wrap gap-1.5">
                       {m.links.map((l) => (
                         <a
                           key={l.label + l.url}
@@ -141,7 +141,7 @@ const FaifawiChat = () => {
             <div ref={bottomRef} />
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
+          <div className="flex w-full min-w-0 max-w-full shrink-0 gap-1.5 overflow-x-auto overscroll-x-contain px-3 pb-2">
             {BOT_SUGGESTIONS.map((s) => (
               <button
                 key={s}
@@ -154,7 +154,7 @@ const FaifawiChat = () => {
           </div>
 
           <form
-            className="flex items-center gap-2 border-t border-white/10 px-3 py-2.5"
+            className="flex w-full min-w-0 shrink-0 items-center gap-2 border-t border-white/10 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5"
             onSubmit={(e) => { e.preventDefault(); send(input); }}
           >
             <input
@@ -162,12 +162,12 @@ const FaifawiChat = () => {
               onChange={(e) => setInput(e.target.value)}
               placeholder="اسأل فيفاوي…"
               aria-label="اسأل فيفاوي"
-              className="flex-1 rounded-full bg-zinc-800 px-4 py-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-400/60"
+              className="min-w-0 flex-1 rounded-full bg-zinc-800 px-4 py-2.5 text-base text-zinc-100 outline-none placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-400/60"
             />
             <button
               type="submit"
               aria-label="إرسال"
-              className="rounded-full bg-amber-400 p-2.5 text-emerald-950 transition hover:bg-amber-300 disabled:opacity-40"
+              className="shrink-0 rounded-full bg-amber-400 p-2.5 text-emerald-950 transition hover:bg-amber-300 disabled:opacity-40"
               disabled={!input.trim() || typing}
             >
               <Send size={18} className="-scale-x-100" />
