@@ -261,10 +261,16 @@ const SEASONS: [string, string, string][] = [
   ["الحوت", "02-19", "استواء الليل والنهار، ينتهي جني البن، ويحصد البر والشعير المتأخر"],
 ];
 
+// علامات الترقيم حول الكلمات أو بنهايتها (؟ ? ! . ، … وغيرها) لا تفرق أبدا
+// بالمطابقة: أي رمز مو حرف أو رقم يصير مسافة قبل أي مقارنة بالبوت.
+const stripPunct = (s: string) => s.replace(/[^\p{L}\p{N}\s]+/gu, " ");
+const cleanPunct = (s: string) => stripPunct(s).replace(/\s+/g, " ").trim();
+
 const norm = (s: string) =>
-  s.replace(/[\u064B-\u065F\u0670]/g, "")
-    .replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
-    .replace(/[؟?!.,،؛:«»"()]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  stripPunct(
+    s.replace(/[\u064B-\u065F\u0670]/g, "")
+      .replace(/[إأآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه"),
+  ).replace(/\s+/g, " ").trim().toLowerCase();
 
 const pick = <T,>(arr: T[], seed: number) => arr[Math.abs(seed) % arr.length];
 let turn = 0;
@@ -348,14 +354,17 @@ const exactSet = (items: string[]) => {
   return set;
 };
 const AHMAD_REPLIES: [Set<string>, string][] = [
-  [exactSet(["كيفنت", "كي", "اخبارجه", "اخبارشه", "اخبارجم", "اخبارشم"]),
+  [exactSet(["كيفنت", "كي", "اخبارجه", "اخبارشه", "اخبارجم", "اخبارشم",
+    "اخبارك", "اخباركم", "اخبارجا", "اخبارشا"]),
     "لله الحمد بخيرن وعلى خيرن.. واخبارجه ويل ايامجا؟"],
-  [exactSet(["مين انت", "منها انت", "من انت", "من انتا", "مين انتا"]),
+  [exactSet(["مين انت", "منها انت", "منها انتا", "من انت", "من انتا", "مين انتا"]),
     "انا جابر زعم ما عرفتني؟"],
   [exactSet(["هيا ننشر", "ننشر", "نسيمط", "نهيش"]), "هيا"],
   [exactSet(["تخضيرة", "تخضيره", "امتخضيرة", "امتخضيره", "امقات", "قات", "قاتن",
     "ينا بو", "تخرينة", "تخزينه", "تخزن", "خطرين", "امصالح", "بسطه", "بسطة",
-    "نبسط", "امبسطة", "امبسطه", "عودين", "ينا بو شين"]), "عدمن والله"],
+    "نبسط", "امبسطة", "امبسطه", "عودين", "ينا بو شين",
+    "ينها امتخضيره", "ينها امتخضيرة", "بو شين",
+    "ينا بو تخضيرة", "ينا بو تخضيره"]), "عدمن والله"],
   [exactSet(["هي", "جاب", "جابر", "جبرم", "اجاب", "يا جابر", "هي جابر"]), "مه منتا ميد"],
   [exactSet(["تحبني", "انتا تحبني", "انت تحبني"]), "اي عارني فديه"],
   [exactSet(["هاي", "هلا", "سلام"]), "هلا والله"],
@@ -380,8 +389,9 @@ function ahmadReply(q: string, n: string): BotReply | undefined {
   // رد الزائر باسمه بعد سؤاله: يحفظ بجهازه فقط
   if (awaitingName) {
     awaitingName = false;
-    const m = q.match(/^(?:انا|أنا|اسمي|معك|معاك)\s+([\u0600-\u06FF]{2,20}(?:\s+[\u0600-\u06FF]{2,20})?)$/)
-      ?? q.match(/^([\u0600-\u06FF]{2,20}(?:\s+[\u0600-\u06FF]{2,20})?)$/);
+    const clean = cleanPunct(q);
+    const m = clean.match(/^(?:انا|أنا|اسمي|معك|معاك)\s+([\u0600-\u06FF]{2,20}(?:\s+[\u0600-\u06FF]{2,20})?)$/)
+      ?? clean.match(/^([\u0600-\u06FF]{2,20}(?:\s+[\u0600-\u06FF]{2,20})?)$/);
     const stop = ["مدري", "لا", "اي", "ايه", "وش", "ليش", "كيف", "هلا", "سلام"];
     if (m && !stop.includes(norm(m[1]))) {
       const name = stripMarks(m[1].trim());
@@ -465,7 +475,7 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
   }
 
   // النداء بالترخيم
-  const callMatch = q.match(/ناد(?:ني|ي|ه)?\s+(?:باسم\s+)?([\u0600-\u06FF]+)/);
+  const callMatch = cleanPunct(q).match(/ناد(?:ني|ي|ه)?\s+(?:باسم\s+)?([\u0600-\u06FF]+)/);
   if (callMatch && /ناد/.test(n)) {
     const name = callMatch[1];
     const short = name.length > 3 ? name.slice(0, -1) : name;
@@ -473,8 +483,8 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
   }
 
   // معنى كلمة
-  const meaningMatch = q.match(/(?:وش|ايش|ما|ماذا)?\s*معنى\s+(?:كلمة\s+)?[«"']?([\u0600-\u06FF\s]{2,30}?)[»"']?[؟?]?$/)
-    ?? q.match(/يعني\s+(?:ايش|وش)\s+[«"']?([\u0600-\u06FF\s]{2,30}?)[»"']?[؟?]?$/);
+  const meaningMatch = cleanPunct(q).match(/(?:وش|ايش|ما|ماذا)?\s*معنى\s+(?:كلمة\s+)?([\u0600-\u06FF\s]{2,30}?)$/)
+    ?? cleanPunct(q).match(/يعني\s+(?:ايش|وش)\s+([\u0600-\u06FF\s]{2,30}?)$/);
   if (meaningMatch) {
     const found = lookupWord(meaningMatch[1].trim());
     if (found) return { text: pick([
@@ -484,7 +494,7 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
     return { text: "مدري والله علمني" };
   }
   // كيف أقول كذا بالفيفي (بحث عكسي بالمعنى)
-  const sayMatch = q.match(/كيف\s+(?:اقول|أقول)\s+[«"']?([\u0600-\u06FF\s]{2,30}?)[»"']?\s+بالفيف/);
+  const sayMatch = cleanPunct(q).match(/كيف\s+(?:اقول|أقول)\s+([\u0600-\u06FF\s]{2,30}?)\s+بالفيف/);
   if (sayMatch) {
     const target = norm(sayMatch[1]);
     const found = ALL_DICT.find(([, m]) => norm(m).includes(target));
