@@ -7,7 +7,25 @@ import { PLACE_INFO } from "./placeReviews";
 import { STARTER_VOTES } from "./starterVotes";
 
 export interface BotLink { label: string; url: string }
-export interface BotReply { text: string; links?: BotLink[]; cards?: string[] }
+export interface BotReply { text: string; links?: BotLink[]; cards?: string[]; teach?: string }
+export const JABER_API = "https://faifa-jaber.a-alfaifi771.workers.dev";
+// كلمات علّمها الزوار واعتمدها أحمد من لوحة التحكم: تصل البوت لكل الزوار
+let APPROVED: [string, string][] = [];
+let approvedLoaded = false;
+export async function loadApprovedWords(): Promise<void> {
+  if (approvedLoaded) return;
+  approvedLoaded = true;
+  try {
+    const r = await fetch(`${JABER_API}/api/words`);
+    const d = await r.json();
+    if (Array.isArray(d?.words)) {
+      APPROVED = d.words
+        .filter((w: any) => typeof w?.word === "string" && typeof w?.meaning === "string")
+        .map((w: any) => [w.word, w.meaning] as [string, string]);
+    }
+  } catch { /* البوت يكمل بقاموس ملفات أحمد */ }
+}
+const allDict = (): [string, string][] => [...APPROVED, ...ALL_DICT];
 
 // [الكلمة كما في ملفات أحمد، معناها]
 const DICT: [string, string][] = [
@@ -316,10 +334,10 @@ function lookupWord(w: string): [string, string] | undefined {
   const n = norm(w);
   const variants = [n, n.replace(/^ال/, ""), "ال" + n];
   for (const v of variants) {
-    const hit = ALL_DICT.find(([k]) => norm(k) === v);
+    const hit = allDict().find(([k]) => norm(k) === v);
     if (hit) return hit;
   }
-  return ALL_DICT.find(([k]) => norm(k).startsWith(n) && n.length > 2);
+  return allDict().find(([k]) => norm(k).startsWith(n) && n.length > 2);
 }
 
 // عبارات موثقة حرفيا من ملفات أحمد (دليل النطق وتركيب الجمل، والدليل الشامل)،
@@ -536,7 +554,7 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
     return { text: `اسمع ذي من كلام اهل فيفاء الموثق عندي:\n«${a[0]}» ومعناها: ${a[1]}.\nوذي بعد: «${b[0]}» ومعناها: ${b[1]}.\n\nتبغى كلمة فيفية ثانية؟ اضغط «علمني كلمة فيفية».` };
   }
   if (/علمني كلمه|علمني كلمة|كلمه جديده|كلمة جديدة/.test(n)) {
-    const [w, m] = pick(ALL_DICT, turn * 7 + 3);
+    const [w, m] = pick(allDict(), turn * 7 + 3);
     return { text: `كلمة اليوم: «${w}» ومعناها: ${m}.` };
   }
 
@@ -562,15 +580,15 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
       `«${found[0]}» عند أهل فيفاء معناها: ${found[1]}.`,
       `ذي سهلة: ${found[0]} = ${found[1]}.`,
     ], turn) };
-    return { text: "مدري والله علمني" };
+    return { text: "مدري وش معناها بس علمني", teach: meaningMatch[1].trim() };
   }
   // كيف أقول كذا بالفيفي (بحث عكسي بالمعنى)
   const sayMatch = cleanPunct(q).match(/كيف\s+(?:اقول|أقول)\s+([\u0600-\u06FF\s]{2,30}?)\s+بالفيف/);
   if (sayMatch) {
     const target = norm(sayMatch[1]);
-    const found = ALL_DICT.find(([, m]) => norm(m).includes(target));
+    const found = allDict().find(([, m]) => norm(m).includes(target));
     if (found) return { text: `تقول: «${found[0]}» — ${found[1]}.` };
-    return { text: "مدري والله علمني" };
+    return { text: "مدري وش معناها بس علمني", teach: sayMatch[1].trim() };
   }
 
   // الأماكن
@@ -636,7 +654,7 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
     return { text: `«${single[0]}» معناها: ${single[1]}.` };
   }
 
-  return { text: "مدري والله علمني\n\nبس أقدر أساعدك بأماكن فيفاء، ومعاني كلمات لهجتها، ووش يزرع الحين، والطقس. جرّب تسألني عن واحد منها." };
+  return { text: "مدري وش معناها بس علمني", teach: q };
 }
 
 export const BOT_SUGGESTIONS = [

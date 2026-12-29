@@ -1,15 +1,71 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, MapPin, MessageCircle, Phone, Send, Star } from "lucide-react";
-import { faifawiReply, BOT_SUGGESTIONS, BOT_NAME_KEY, BotLink } from "@/lib/faifawiBot";
+import { ArrowRight, MapPin, MessageCircle, Phone, Send, Share2, Star } from "lucide-react";
+import { faifawiReply, loadApprovedWords, JABER_API, BOT_SUGGESTIONS, BOT_NAME_KEY, BotLink } from "@/lib/faifawiBot";
 import { BOT_PLACES } from "@/lib/placesData";
 import { PLACE_INFO } from "@/lib/placeReviews";
 import { STARTER_VOTES } from "@/lib/starterVotes";
 
-interface Msg { from: "bot" | "user"; text: string; links?: BotLink[]; cards?: string[] }
+interface Msg { from: "bot" | "user"; text: string; links?: BotLink[]; cards?: string[]; teach?: string }
+
+const TeachForm = ({ initialWord, onDone }: { initialWord: string; onDone: (ok: boolean) => void }) => {
+  const [word, setWord] = useState(initialWord);
+  const [meaning, setMeaning] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (sent) return null;
+  const submit = async () => {
+    if (!word.trim() || !meaning.trim() || busy) return;
+    setBusy(true);
+    try {
+      const r = await fetch(`${JABER_API}/api/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ word: word.trim(), meaning: meaning.trim() }),
+      });
+      const d = await r.json().catch(() => null);
+      setSent(true);
+      onDone(Boolean(r.ok && d?.ok));
+    } catch {
+      setSent(true);
+      onDone(false);
+    }
+  };
+  return (
+    <div className="mt-2.5 flex w-full min-w-0 gap-1.5">
+      <input
+        value={word}
+        onChange={(e) => setWord(e.target.value)}
+        placeholder="الكلمة أو الجملة"
+        aria-label="الكلمة أو الجملة"
+        maxLength={80}
+        className="min-w-0 flex-1 rounded-xl bg-zinc-900 px-2.5 py-2 text-base text-zinc-100 outline-none placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-400/60"
+      />
+      <input
+        value={meaning}
+        onChange={(e) => setMeaning(e.target.value)}
+        placeholder="معناها"
+        aria-label="معناها بالعامية أو الفصحى"
+        maxLength={200}
+        className="min-w-0 flex-1 rounded-xl bg-zinc-900 px-2.5 py-2 text-base text-zinc-100 outline-none placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-400/60"
+      />
+      <button
+        onClick={submit}
+        disabled={!word.trim() || !meaning.trim() || busy}
+        className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 text-sm font-bold text-emerald-950 transition hover:bg-amber-300 disabled:opacity-40"
+      >
+        علّمه
+      </button>
+    </div>
+  );
+};
 
 const FaifawiChat = () => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).has("jaber") || window.location.hash === "#jaber";
+    } catch { return false; }
+  });
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>(() => {
@@ -28,6 +84,8 @@ const FaifawiChat = () => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgs, typing, open]);
 
+  useEffect(() => { if (open) loadApprovedWords(); }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -44,8 +102,19 @@ const FaifawiChat = () => {
     const reply = await faifawiReply(text);
     window.setTimeout(() => {
       setTyping(false);
-      setMsgs((m) => [...m, { from: "bot", text: reply.text, links: reply.links, cards: reply.cards }]);
+      setMsgs((m) => [...m, { from: "bot", text: reply.text, links: reply.links, cards: reply.cards, teach: reply.teach }]);
     }, 450);
+  };
+
+  const shareJaber = async () => {
+    const url = `${window.location.origin}${window.location.pathname}?jaber=1`;
+    try {
+      if (navigator.share) await navigator.share({ title: "سولف مع جابر ai", url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setMsgs((m) => [...m, { from: "bot", text: "نسخت لك رابطي، ارسله لمن تبغى ويفتح عليّ على طول 😎" }]);
+      }
+    } catch { /* الزائر ألغى المشاركة */ }
   };
 
   return (
@@ -71,10 +140,10 @@ const FaifawiChat = () => {
               <ArrowRight size={16} />
               رجوع
             </button>
-            <div>
-              <p className="font-bold text-amber-300">سولف مع جابر ai</p>
-              <p className="text-xs text-emerald-100/70">رفيقك في فيفاء — أماكن ولهجة وزراعة</p>
-            </div>
+            <p className="font-bold text-amber-300">سولف مع جابر ai</p>
+            <button onClick={shareJaber} aria-label="مشاركة جابر" className="ms-auto flex items-center justify-center rounded-full bg-white/10 p-2 text-emerald-100 transition hover:bg-white/20">
+              <Share2 size={16} />
+            </button>
           </div>
 
           <div className="min-h-0 w-full min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3">
@@ -88,6 +157,17 @@ const FaifawiChat = () => {
                   }
                 >
                   {m.text}
+                  {m.teach !== undefined && (
+                    <TeachForm
+                      initialWord={m.teach}
+                      onDone={(ok) => setMsgs((prev) => [...prev, {
+                        from: "bot",
+                        text: ok
+                          ? "وصلت، يعطيك العافية 🌿 بتمر على أحمد أول، وإذا اعتمدها بتعلمها وبقولها لكل الزوار."
+                          : "ما قدرت أوصلها الحين، جرّب بعد شوي.",
+                      }])}
+                    />
+                  )}
 
                   {m.cards && m.cards.length > 0 && (
                     <div className="mt-2.5 w-full min-w-0 space-y-2">
