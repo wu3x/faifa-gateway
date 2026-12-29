@@ -1,5 +1,6 @@
 // سولف مع جابر ai — عامل Cloudflare منفصل خفيف لإضافات الزوار فقط.
-// الربط: D1 باسم JABER_DB (نفس قاعدة faifa-votes، جدول منفصل jaber_words).
+// الحساب: حساب Cloudflare الجديد المنفصل الخاص بجابر (مو حساب النجمات والزوار).
+// الربط: D1 باسم JABER_DB على قاعدة faifa-jaber بنفس الحساب الجديد.
 // السر: ADMIN_SECRET يضعه أحمد بنفسه في إعدادات العامل، ولا يظهر بأي صفحة.
 // الإضافة توصل بحالة انتظار، والمعتمدة فقط تصل البوت. بدون أي بيانات شخصية.
 const ORIGIN = "https://wu3x.github.io";
@@ -16,6 +17,7 @@ const respond = (data, status = 200) =>
 const norm = (s) => s
   .replace(/[\u064B-\u065F\u0670]/g, "")
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+  .replace(/[؟?!.,،؛:«»"'()\[\]{}…]/g, " ")
   .replace(/[^\u0600-\u06FF0-9a-zA-Z ]/g, " ")
   .replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -24,15 +26,19 @@ async function ensureDb(db) {
     "CREATE TABLE IF NOT EXISTS jaber_words (id INTEGER PRIMARY KEY AUTOINCREMENT, word TEXT NOT NULL, meaning TEXT NOT NULL, norm_word TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
   ).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_jaber_status ON jaber_words(status)").run();
+  // كلمات ما عرفها جابر: نص خفيف وعدد مرات طلبها فقط، بدون أي بيانات شخصية
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS jaber_unknown (norm_word TEXT PRIMARY KEY, word TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 1, last_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+  ).run();
 }
 
 // حد معدل بسيط بالذاكرة: 5 إضافات بالدقيقة لكل عنوان
 const hits = new Map();
-function rateLimited(request) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+function rateLimited(request, limit = 5, bucket = "submit") {
+  const ip = bucket + ":" + (request.headers.get("CF-Connecting-IP") || "unknown");
   const now = Date.now();
   const list = (hits.get(ip) || []).filter((t) => now - t < 60000);
-  if (list.length >= 5) return true;
+  if (list.length >= limit) return true;
   list.push(now);
   hits.set(ip, list);
   return false;
@@ -52,6 +58,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers });
+    if (request.method === "GET" && url.pathname === "/health")
+      return respond({ ok: true, service: "faifa-jaber" });
     if (!env.JABER_DB) return respond({ ok: false, error: "DB_NOT_CONFIGURED" }, 503);
     await ensureDb(env.JABER_DB);
 
@@ -88,13 +96,73 @@ export default {
       return respond({ ok: true });
     }
 
-    // لوحة أحمد: الواصلة بانتظاره
+    // كلمة ما عرفها جابر: نسجلها وعدد مرات طلبها فقط، عشان تظهر لأحمد بالأكثر طلبا
+    if (request.method === "POST" && url.pathname === "/api/unknown") {
+      if (rateLimited(request, 20, "unknown")) return respond({ ok: false, error: "RATE_LIMIT" }, 429);
+      let body;
+      try { body = await request.json(); } catch { return respond({ ok: false, error: "BAD_JSON" }, 400); }
+      const word = String(body?.word || "").trim();
+      if (!word || word.length > 80 || /https?:\/\/|www\./i.test(word))
+        return respond({ ok: false, error: "BAD_LENGTH" }, 400);
+      const n = norm(word);
+      if (!n) return respond({ ok: false, error: "BAD_LENGTH" }, 400);
+      const known = await env.JABER_DB
+        .prepare("SELECT id FROM jaber_words WHERE norm_word=? AND status='approved' LIMIT 1")
+        .bind(n).first();
+      if (known) return respond({ ok: true, known: true });
+      await env.JABER_DB
+        .prepare("INSERT INTO jaber_unknown (norm_word, word) VALUES (?, ?) ON CONFLICT(norm_word) DO UPDATE SET hits=hits+1, last_at=CURRENT_TIMESTAMP")
+        .bind(n, word).run();
+      // سقف خفيف: نحتفظ بأكثر 500 كلمة طلبا فقط
+      await env.JABER_DB
+        .prepare("DELETE FROM jaber_unknown WHERE norm_word IN (SELECT norm_word FROM jaber_unknown ORDER BY hits DESC, last_at DESC LIMIT -1 OFFSET 500)")
+        .run();
+      return respond({ ok: true });
+    }
+
+    // لوحة أحمد: الواصلة بانتظاره + المجهولة مرتبة بالأكثر طلبا
     if (request.method === "GET" && url.pathname === "/api/admin/pending") {
       if (!isAdmin(request, env)) return respond({ ok: false, error: "UNAUTHORIZED" }, 401);
       const { results } = await env.JABER_DB
         .prepare("SELECT id, word, meaning, created_at FROM jaber_words WHERE status='pending' ORDER BY id ASC LIMIT 200")
         .all();
-      return respond({ ok: true, pending: results });
+      const unknown = await env.JABER_DB
+        .prepare("SELECT word, hits, last_at FROM jaber_unknown ORDER BY hits DESC, last_at DESC LIMIT 100")
+        .all();
+      return respond({ ok: true, pending: results, unknown: unknown.results });
+    }
+
+    // أحمد يعلّم كلمة مجهولة مباشرة من اللوحة: تعتمد فورا وتختفي من المجهولة
+    if (request.method === "POST" && url.pathname === "/api/admin/add") {
+      if (!isAdmin(request, env)) return respond({ ok: false, error: "UNAUTHORIZED" }, 401);
+      let body;
+      try { body = await request.json(); } catch { return respond({ ok: false, error: "BAD_JSON" }, 400); }
+      const word = String(body?.word || "").trim();
+      const meaning = String(body?.meaning || "").trim();
+      if (!word || !meaning || word.length > 80 || meaning.length > 200)
+        return respond({ ok: false, error: "BAD_LENGTH" }, 400);
+      const n = norm(word);
+      const dup = await env.JABER_DB
+        .prepare("SELECT id FROM jaber_words WHERE norm_word=? AND status='approved' LIMIT 1")
+        .bind(n).first();
+      if (!dup) {
+        await env.JABER_DB
+          .prepare("INSERT INTO jaber_words (word, meaning, norm_word, status) VALUES (?, ?, ?, 'approved')")
+          .bind(word, meaning, n).run();
+      }
+      await env.JABER_DB.prepare("DELETE FROM jaber_unknown WHERE norm_word=?").bind(n).run();
+      return respond({ ok: true });
+    }
+
+    // تجاهل كلمة مجهولة من اللوحة
+    if (request.method === "POST" && url.pathname === "/api/admin/dismiss-unknown") {
+      if (!isAdmin(request, env)) return respond({ ok: false, error: "UNAUTHORIZED" }, 401);
+      let body;
+      try { body = await request.json(); } catch { return respond({ ok: false, error: "BAD_JSON" }, 400); }
+      const n = norm(String(body?.word || ""));
+      if (!n) return respond({ ok: false, error: "BAD_LENGTH" }, 400);
+      await env.JABER_DB.prepare("DELETE FROM jaber_unknown WHERE norm_word=?").bind(n).run();
+      return respond({ ok: true });
     }
 
     // اعتماد أو رفض، بأحمد فقط
@@ -110,6 +178,12 @@ export default {
       const r = await env.JABER_DB
         .prepare("UPDATE jaber_words SET status=? WHERE id=? AND status='pending'")
         .bind(status, id).run();
+      if (action === "approve" && (r.meta?.changes ?? 0) > 0) {
+        const row = await env.JABER_DB
+          .prepare("SELECT norm_word FROM jaber_words WHERE id=?").bind(id).first();
+        if (row?.norm_word)
+          await env.JABER_DB.prepare("DELETE FROM jaber_unknown WHERE norm_word=?").bind(row.norm_word).run();
+      }
       return respond({ ok: true, changed: r.meta?.changes ?? 0 });
     }
 

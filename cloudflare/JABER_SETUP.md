@@ -1,14 +1,15 @@
-# سولف مع جابر ai — إعداد التخزين المشترك (مرة وحدة)
+# سولف مع جابر ai — إعداد التخزين المشترك
 
-بحساب Cloudflare الحالي نفسه، بدون حساب جديد وبدون تخزين زايد:
+بحساب Cloudflare الجديد المنفصل الخاص بجابر فقط، مو حساب النجمات والزوار:
 
-1. Workers & Pages ← Create ← Worker، اسمه بالضبط: `faifa-jaber`
-2. الصق كود `cloudflare/jaber-worker.js` كاملاً وDeploy.
-3. Settings ← Bindings ← Add ← D1 database:
-   - Variable name: `JABER_DB`
-   - Database: `faifa-votes` (نفس القاعدة، جدول منفصل `jaber_words` ينشأ تلقائياً)
-4. Settings ← Variables and Secrets ← Add ← Secret:
-   - Name: `ADMIN_SECRET`
-   - Value: مفتاح سري يختاره أحمد بنفسه ولا يشاركه مع أحد.
-5. لوحة التحكم: https://wu3x.github.io/faifa-gateway/jaber-admin.html
-   يدخل أحمد مفتاحه فيها، توافق/ترفض، والمعتمدة بس يتعلمها جابر لكل الزوار.
+1. Workers & Pages ← `faifa-jaber` (منشور على https://faifa-jaber.fysl37394.workers.dev)
+2. عند تحديث كود العامل: الصق `cloudflare/jaber-worker.js` كاملاً مكانه وDeploy.
+   الربط `JABER_DB` على قاعدة D1 باسم `faifa-jaber` بنفس الحساب الجديد، وسر
+   `ADMIN_SECRET` يختاره أحمد بنفسه ولا يشاركه مع أحد، يبقيان كما هما عند إعادة النشر.
+3. لوحة التحكم: https://wu3x.github.io/faifa-gateway/jaber-admin.html
+   يدخل أحمد مفتاحه فيها: يوافق/يرفض إضافات الناس، وتظهر له الكلمات اللي
+   ما عرفها جابر مرتبة بالأكثر طلباً فيعلّمها بمعناها أو يتجاهلها.
+   المعتمدة بس يتعلمها جابر لكل الزوار فوراً.
+
+التخزين نصوص خفيفة فقط: كلمة ومعناها وحالة اعتمادها، وكلمة مجهولة وعدد
+مرات طلبها. بدون نموذج ذكاء ولا صور ولا ملفات ولا بيانات شخصية.

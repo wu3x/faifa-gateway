@@ -8,22 +8,42 @@ import { STARTER_VOTES } from "./starterVotes";
 
 export interface BotLink { label: string; url: string }
 export interface BotReply { text: string; links?: BotLink[]; cards?: string[]; teach?: string }
-export const JABER_API = "https://faifa-jaber.a-alfaifi771.workers.dev";
+export const JABER_API = "https://faifa-jaber.fysl37394.workers.dev";
 // كلمات علّمها الزوار واعتمدها أحمد من لوحة التحكم: تصل البوت لكل الزوار
 let APPROVED: [string, string][] = [];
-let approvedLoaded = false;
+let approvedAt = 0;
+let approvedInFlight: Promise<void> | null = null;
+// المعتمدة من اللوحة تصل كل الزوار: تتحدث عند فتح الدردشة وقبل كل رد إن مرت 30 ثانية
 export async function loadApprovedWords(): Promise<void> {
-  if (approvedLoaded) return;
-  approvedLoaded = true;
+  if (Date.now() - approvedAt < 30000) return;
+  if (approvedInFlight) return approvedInFlight;
+  approvedInFlight = (async () => {
+    try {
+      const r = await fetch(`${JABER_API}/api/words`, { cache: "no-store" });
+      const d = await r.json();
+      if (Array.isArray(d?.words)) {
+        APPROVED = d.words
+          .filter((w: any) => typeof w?.word === "string" && typeof w?.meaning === "string")
+          .map((w: any) => [w.word, w.meaning] as [string, string]);
+        approvedAt = Date.now();
+      }
+    } catch { /* البوت يكمل بقاموس ملفات أحمد */ }
+    approvedInFlight = null;
+  })();
+  return approvedInFlight;
+}
+// كلمة ما عرفها: تسجل خفيفا (الكلمة وعدد طلبها فقط) عشان تظهر لأحمد بالأكثر طلبا
+function reportUnknown(word: string) {
+  const w = word.trim();
+  if (!w || w.length > 80 || w.split(/\s+/).length > 4) return;
   try {
-    const r = await fetch(`${JABER_API}/api/words`);
-    const d = await r.json();
-    if (Array.isArray(d?.words)) {
-      APPROVED = d.words
-        .filter((w: any) => typeof w?.word === "string" && typeof w?.meaning === "string")
-        .map((w: any) => [w.word, w.meaning] as [string, string]);
-    }
-  } catch { /* البوت يكمل بقاموس ملفات أحمد */ }
+    fetch(`${JABER_API}/api/unknown`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ word: w }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch { /* التسجيل ما يعطل الرد */ }
 }
 const allDict = (): [string, string][] => [...APPROVED, ...ALL_DICT];
 
@@ -331,13 +351,30 @@ function findPlace(q: string): BotPlace | undefined {
   return bestScore >= 1 ? best : undefined;
 }
 function lookupWord(w: string): [string, string] | undefined {
+  const stripDef = (t: string) => t.replace(/^(?:ال|ام)/, "");
+  const squeeze = (t: string) => t.replace(/(.)\1+/g, "$1");
   const n = norm(w);
-  const variants = [n, n.replace(/^ال/, ""), "ال" + n];
-  for (const v of variants) {
-    const hit = allDict().find(([k]) => norm(k) === v);
-    if (hit) return hit;
+  const variants = new Set([n, stripDef(n), "ال" + stripDef(n), "ام" + stripDef(n)]);
+  // المعتمدة من اللوحة أولا، ثم قاموس ملفات أحمد
+  for (const dict of [APPROVED, ALL_DICT]) {
+    for (const [k, m] of dict) if (variants.has(norm(k)) || variants.has(stripDef(norm(k)))) return [k, m];
   }
-  return allDict().find(([k]) => norm(k).startsWith(n) && n.length > 2);
+  // عبارة داخل سؤال أطول، أو بداية كلمة، أو غلطة حرف بالكلمات الطويلة
+  let best: [string, string] | undefined; let bestScore = 0;
+  for (const dict of [APPROVED, ALL_DICT]) {
+    for (const [k, m] of dict) {
+      const kn = norm(k);
+      let score = 0;
+      if (kn.length > 2 && n.includes(kn)) score = 50 + kn.length;
+      else if (n.length > 2 && kn.startsWith(n)) score = 40 + n.length;
+      else if (kn.length >= 5 && Math.abs(kn.length - n.length) <= 1 && squeeze(kn) === squeeze(n)) score = 45;
+      else if (kn.length >= 5 && n.length >= 5 && kn[0] === n[0] &&
+        [...kn].filter((c, i) => c !== n[i]).length <= 1 && Math.abs(kn.length - n.length) <= 1) score = 35;
+      if (dict === APPROVED && score) score += 5;
+      if (score > bestScore) { bestScore = score; best = [k, m]; }
+    }
+  }
+  return bestScore >= 35 ? best : undefined;
 }
 
 // عبارات موثقة حرفيا من ملفات أحمد (دليل النطق وتركيب الجمل، والدليل الشامل)،
@@ -498,7 +535,9 @@ function ahmadReply(q: string, n: string): BotReply | undefined {
 const stripMarks = (t: string) => t.replace(/[\u064B-\u065F\u0670]/g, "");
 
 export async function faifawiReply(raw: string): Promise<BotReply> {
+  await loadApprovedWords();
   const reply = await faifawiReplyInner(raw);
+  if (reply.teach) reportUnknown(reply.teach);
   return { ...reply, text: stripMarks(reply.text) };
 }
 
@@ -586,7 +625,16 @@ async function faifawiReplyInner(raw: string): Promise<BotReply> {
   const sayMatch = cleanPunct(q).match(/كيف\s+(?:اقول|أقول)\s+([\u0600-\u06FF\s]{2,30}?)\s+بالفيف/);
   if (sayMatch) {
     const target = norm(sayMatch[1]);
-    const found = allDict().find(([, m]) => norm(m).includes(target));
+    const targetWords = target.split(" ").filter((t) => t.length > 1);
+    const found = allDict()
+      .map((entry) => {
+        const m = norm(entry[1]);
+        const score = (m.includes(target) ? 100 : 0) +
+          targetWords.filter((t) => m.split(" ").includes(t)).length * 10;
+        return { entry, score };
+      })
+      .filter((x) => x.score >= 10)
+      .sort((a, b) => b.score - a.score)[0]?.entry;
     if (found) return { text: `تقول: «${found[0]}» — ${found[1]}.` };
     return { text: "مدري وش معناها بس علمني", teach: sayMatch[1].trim() };
   }

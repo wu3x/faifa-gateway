@@ -28,12 +28,14 @@
     <div class="row"><button class="approve" onclick="enter()">دخول</button></div>
   </div>
   <div id="list"></div>
+  <div id="unknown"></div>
 </main>
 <script>
-const API = "https://faifa-jaber.a-alfaifi771.workers.dev";
+const API = "https://faifa-jaber.fysl37394.workers.dev";
 let secret = sessionStorage.getItem("jaber-admin-secret") || "";
 const msg = document.getElementById("msg");
 const list = document.getElementById("list");
+const unknownBox = document.getElementById("unknown");
 
 async function load() {
   const r = await fetch(API + "/api/admin/pending", { headers: { Authorization: "Bearer " + secret } });
@@ -43,6 +45,7 @@ async function load() {
   document.getElementById("login").style.display = "none";
   sessionStorage.setItem("jaber-admin-secret", secret);
   list.innerHTML = "";
+  renderUnknown(d.unknown || []);
   if (!d.pending.length) { msg.textContent = "ما فيه إضافات تنتظرك الحين 🌿"; return; }
   msg.textContent = "عندك " + d.pending.length + " إضافة تنتظر قرارك:";
   for (const item of d.pending) {
@@ -58,6 +61,47 @@ async function load() {
     row.append(ok, no);
     card.append(w, m, row);
     list.append(card);
+  }
+}
+function renderUnknown(items) {
+  unknownBox.innerHTML = "";
+  if (!items.length) return;
+  const h = document.createElement("h1");
+  h.textContent = "كلمات ما عرفها جابر، بالأكثر طلبا";
+  unknownBox.append(h);
+  for (const item of items) {
+    const card = document.createElement("div");
+    card.className = "card";
+    const w = document.createElement("div"); w.className = "word";
+    w.textContent = item.word + " — انطلبت " + item.hits + " مرة";
+    const input = document.createElement("input");
+    input.placeholder = "معناها بالعامية أو الفصحى";
+    input.maxLength = 200;
+    const row = document.createElement("div"); row.className = "row";
+    const ok = document.createElement("button"); ok.className = "approve"; ok.textContent = "علّمه واعتمد ✅";
+    const no = document.createElement("button"); no.className = "reject"; no.textContent = "تجاهل";
+    ok.onclick = async () => {
+      if (!input.value.trim()) return;
+      const r = await fetch(API + "/api/admin/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + secret },
+        body: JSON.stringify({ word: item.word, meaning: input.value.trim() }),
+      });
+      const d = await r.json().catch(() => null);
+      if (d?.ok) card.remove(); else msg.textContent = "ما تم، جرّب مرة ثانية.";
+    };
+    no.onclick = async () => {
+      const r = await fetch(API + "/api/admin/dismiss-unknown", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + secret },
+        body: JSON.stringify({ word: item.word }),
+      });
+      const d = await r.json().catch(() => null);
+      if (d?.ok) card.remove();
+    };
+    row.append(ok, no);
+    card.append(w, input, row);
+    unknownBox.append(card);
   }
 }
 async function decide(id, action, card) {
